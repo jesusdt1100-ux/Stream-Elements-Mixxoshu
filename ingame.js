@@ -68,6 +68,11 @@ let userColorsMemory = {};
 let peekTimeout = null;
 let ttsTimeout = null;
 
+// Anuncio recurrente cada 3 minutos
+let activeAnnouncementText = "";
+let announcementInterval = null;
+const ANNOUNCEMENT_REPEAT_MS = 180000; // 3 minutos
+
 // Estados de carrera: IDLE | LOBBY | WALKING_TO_START | COUNTDOWN | RACING | FINISHING
 let raceState = "IDLE";
 let raceMode = "FREE";
@@ -75,9 +80,12 @@ let racePot = 0;
 let raceRunners = {};
 let raceTimer = 0;
 let raceInterval = null;
+let boostGrantInterval = null;
+
 const IG_BOOST_COOLDOWN = 3500;
+const SPECIAL_BOOST_DURATION = 4000; // 4 segundos de BOOST especial
 const GOAL_DISTANCE = 2400;
-const START_LINE_X = 210; // Posición X donde se alinean antes del 3, 2, 1
+const START_LINE_X = 210;
 
 // =========================================================
 // INICIALIZACIÓN
@@ -143,7 +151,7 @@ function recibirEvento(obj) {
         hallOfFame[userId].points += 250;
         guardarDatosNube();
 
-        activarCamaraPeek(user, "🎁 " + rewardTitle.substring(0, 14), color);
+        activarCamaraPeek(user, "CANJE: " + rewardTitle.substring(0, 12), color, true);
 
         if (userInput && userInput.trim().length > 0) {
             activarTTSRunner(user, userInput, color);
@@ -183,11 +191,11 @@ function recibirEvento(obj) {
     if (lower.startsWith("!debug") && isModOrBroadcaster) {
         let sub = lower.split(" ")[1] || "peek";
         if (sub === "peek") {
-            activarCamaraPeek(displayName, "DEBUG PEEK", color);
+            activarCamaraPeek(displayName, "DEBUG PEEK", color, true);
         } else if (sub === "anuncio") {
-            lanzarAnuncio("¡Este es un anuncio de prueba caminando por el stream!");
+            configurarAnuncioRecurrente("Este es un anuncio de prueba caminando por el stream!");
         } else if (sub === "tts") {
-            activarTTSRunner(displayName, "Hola Mixxo, probando el sistema de TTS con animación de entrada y modo stand.", color);
+            activarTTSRunner(displayName, "Hola Mixxo, probando el sistema de TTS con animacion de entrada y modo stand.", color);
         } else if (sub === "carrera") {
             iniciarDebugCarrera();
         }
@@ -212,18 +220,22 @@ function recibirEvento(obj) {
     }
 
     // -----------------------------------------------------
-    // CUALQUIER MENCIÓN DE "LURK" EN EL CHAT (!lurk o lurk)
+    // LURK (Corredora fija segun el color de Twitch del usuario)
     // -----------------------------------------------------
     if (/\blurk\b/i.test(text)) {
-        activarCamaraPeek(displayName, "💤 LURK", color);
+        activarCamaraPeek(displayName, "LURK", color, true);
     }
 
     // -----------------------------------------------------
-    // ANUNCIOS (!anuncio)
+    // ANUNCIOS (!anuncio [texto] / !anuncio off)
     // -----------------------------------------------------
-    if (lower.startsWith("!anuncio ") && isModOrBroadcaster) {
-        let anuncioTexto = text.substring(9).trim();
-        if (anuncioTexto.length > 0) lanzarAnuncio(anuncioTexto);
+    if (lower.startsWith("!anuncio") && isModOrBroadcaster) {
+        let arg = text.substring(8).trim();
+        if (arg.toLowerCase() === "off" || arg.toLowerCase() === "stop" || arg.toLowerCase() === "clear") {
+            detenerAnuncioRecurrente();
+        } else if (arg.length > 0) {
+            configurarAnuncioRecurrente(arg);
+        }
         return;
     }
 
@@ -240,7 +252,7 @@ function recibirEvento(obj) {
     // -----------------------------------------------------
     if (lower.startsWith("!carrera") && isModOrBroadcaster) {
         if (raceState !== "IDLE") return;
-        abrirLobbyCarrera(lower.includes("apuesta") ? "BET" : "FREE", 35);
+        abrirLobbyCarrera(lower.includes("apuesta") ? "BET" : "FREE", 35, color);
         return;
     }
 
@@ -253,10 +265,22 @@ function recibirEvento(obj) {
         return;
     }
 
-    // Boost durante la carrera
+    // -----------------------------------------------------
+    // INTERACCION DURANTE LA CARRERA (BOOST ESPECIAL y CHAT)
+    // -----------------------------------------------------
     if (raceState === "RACING" && raceRunners[userId]) {
         let runner = raceRunners[userId];
         let now = Date.now();
+
+        // Activacion del BOOST especial si el usuario escribe "BOOST"
+        if (lower === "boost" || lower === "!boost") {
+            if (runner.boostReady) {
+                activarBoostEspecial(userId);
+                return;
+            }
+        }
+
+        // Impulso normal por chatear
         if (now - runner.lastBoost >= IG_BOOST_COOLDOWN) {
             runner.speed = Math.min(24, runner.speed + 11);
             runner.lastBoost = now;
@@ -265,21 +289,21 @@ function recibirEvento(obj) {
 }
 
 // =========================================================
-// 1. MARCO DE CÁMARA PEEK (Modo Happy)
+// 1. MARCO DE CÁMARA PEEK (Modo Happy - Fija por color)
 // =========================================================
-function activarCamaraPeek(username, badgeText, userColor) {
+function activarCamaraPeek(username, badgeText, userColor, useColorFixed = true) {
     const actor = document.getElementById("cam-peek-actor");
     const img = document.getElementById("peek-img");
     const badge = document.getElementById("peek-badge");
     const userEl = document.getElementById("peek-user");
 
-    const randomChar = getRandomCharacter();
+    const selectedChar = useColorFixed ? getCharacterByColor(userColor) : getRandomCharacter();
 
     if (peekTimeout) clearTimeout(peekTimeout);
     actor.classList.remove("active");
 
     setTimeout(() => {
-        img.src = randomChar.happy;
+        img.src = selectedChar.happy;
         badge.innerText = badgeText;
         userEl.innerText = username;
         actor.style.setProperty('--peek-color', userColor || "#1a1a1a");
@@ -293,8 +317,31 @@ function activarCamaraPeek(username, badgeText, userColor) {
 }
 
 // =========================================================
-// 2. ANUNCIOS CAMINANDO (Walk_R / Walk_L)
+// 2. ANUNCIOS CAMINANDO (Se repite cada 3 minutos)
 // =========================================================
+function configurarAnuncioRecurrente(mensaje) {
+    activeAnnouncementText = mensaje;
+    if (announcementInterval) clearInterval(announcementInterval);
+
+    // Sale inmediatamente la primera vez
+    lanzarAnuncio(activeAnnouncementText);
+
+    // Y se repite cada 3 minutos
+    announcementInterval = setInterval(() => {
+        if (activeAnnouncementText) {
+            lanzarAnuncio(activeAnnouncementText);
+        }
+    }, ANNOUNCEMENT_REPEAT_MS);
+}
+
+function detenerAnuncioRecurrente() {
+    activeAnnouncementText = "";
+    if (announcementInterval) {
+        clearInterval(announcementInterval);
+        announcementInterval = null;
+    }
+}
+
 function lanzarAnuncio(mensaje) {
     const track = document.getElementById("announcement-track");
     const randomChar = getRandomCharacter();
@@ -308,7 +355,7 @@ function lanzarAnuncio(mensaje) {
     group.innerHTML = `
         <img class="announcer-runner" src="${walkSprite}" alt="Runner">
         <div class="announcer-rope"></div>
-        <div class="announcer-banner">📢 ${mensaje}</div>
+        <div class="announcer-banner">ANUNCIO: ${mensaje}</div>
     `;
 
     track.appendChild(group);
@@ -336,7 +383,6 @@ function activarTTSRunner(username, mensaje, colorStr) {
     bubble.classList.remove("visible");
 
     setTimeout(() => {
-        // Entra desde la derecha caminando hacia la izquierda
         img.src = charData.walkL;
         authorEl.innerText = username;
         textEl.innerText = mensaje;
@@ -344,7 +390,6 @@ function activarTTSRunner(username, mensaje, colorStr) {
 
         actor.classList.add("walk-in");
 
-        // Se detiene en Stand y abre burbuja
         setTimeout(() => {
             actor.classList.add("standing");
             img.src = charData.stand;
@@ -353,7 +398,6 @@ function activarTTSRunner(username, mensaje, colorStr) {
 
         let readDuration = Math.min(14000, Math.max(6500, mensaje.length * 110));
 
-        // Se retira caminando hacia la derecha
         ttsTimeout = setTimeout(() => {
             bubble.classList.remove("visible");
             actor.classList.remove("standing");
@@ -364,9 +408,9 @@ function activarTTSRunner(username, mensaje, colorStr) {
 }
 
 // =========================================================
-// 4. CARRERA: LOBBY -> CAMINATA AL INICIO -> 3,2,1 -> CARRERA
+// 4. CARRERA: LOBBY -> CAMINATA -> 3,2,1 -> CARRERA + BOOST
 // =========================================================
-function abrirLobbyCarrera(modo, segundosLobby = 35) {
+function abrirLobbyCarrera(modo, segundosLobby = 35, triggerColor = "#76ff03") {
     raceState = "LOBBY";
     raceMode = modo;
     racePot = 0;
@@ -381,20 +425,19 @@ function abrirLobbyCarrera(modo, segundosLobby = 35) {
 
     document.getElementById("ingame-race-wrapper").classList.remove("hidden");
 
-    // También sale una corredora del marco de la cámara avisando que se abrió la carrera
-    activarCamaraPeek("¡A CORRER!", modo === "BET" ? "!CARRERA" : "!CARRERA", "#76ff03");
+    activarCamaraPeek("A CORRER!", modo === "BET" ? "CARRERA APUESTA" : "CARRERA FREE", triggerColor, true);
 
     const titleEl = document.getElementById("race-status-title");
     const subEl = document.getElementById("race-status-sub");
     const potEl = document.getElementById("race-pot");
 
     if (modo === "BET") {
-        titleEl.innerText = "¡CARRERA CON APUESTA!";
+        titleEl.innerText = "CARRERA CON APUESTA";
         subEl.innerHTML = `Escribe <span class="cmd-highlight">!p [puntos]</span> para apostar y correr`;
         potEl.style.display = "block";
         potEl.innerText = `POZO: 0 PTS`;
     } else {
-        titleEl.innerText = "¡CARRERA GRATIS ABIERTA!";
+        titleEl.innerText = "CARRERA GRATIS ABIERTA";
         subEl.innerHTML = `Escribe <span class="cmd-highlight">!p</span> en el chat para entrar`;
         potEl.style.display = "none";
     }
@@ -409,12 +452,6 @@ function abrirLobbyCarrera(modo, segundosLobby = 35) {
             if (raceTimer <= 0) {
                 clearInterval(raceInterval);
                 caminarAlPuntoDePartida();
-            }
-        } else if (raceState === "RACING") {
-            raceTimer--;
-            actualizarRelojCarrera();
-            if (raceTimer <= 0) {
-                finalizarCarreraIngame();
             }
         }
     }, 1000);
@@ -442,9 +479,9 @@ function unirseACarrera(userId, displayName, colorStr, monto, esCanjeCanal, isBo
     }
 
     const container = document.getElementById("ingame-runners-container");
+    // Corredora fija segun el color de Twitch del usuario
     const charData = getCharacterByColor(colorStr);
     const laneY = Math.floor(Math.random() * 95);
-    // Aparecen en zona de espera a la izquierda (entre 10px y 90px) en modo Stand
     const spawnX = 10 + Math.floor(Math.random() * 80);
 
     const box = document.createElement("div");
@@ -456,6 +493,7 @@ function unirseACarrera(userId, displayName, colorStr, monto, esCanjeCanal, isBo
     box.style.setProperty('--user-color', colorStr || "#FFFFFF");
 
     box.innerHTML = `
+        <div class="ig-boost-tag">BOOST!</div>
         <div class="ig-runner-name">${displayName}</div>
         <div class="ig-stamina-bar">
             <div class="ig-stamina-fill" id="ig-stamina-${userId}"></div>
@@ -472,13 +510,14 @@ function unirseACarrera(userId, displayName, colorStr, monto, esCanjeCanal, isBo
         speed: 0,
         state: "stand",
         lastBoost: 0,
+        boostReady: false,
+        boostActiveUntil: 0,
         displayName: displayName,
         bet: monto,
         isBot: isBot
     };
 }
 
-// PASO INTERMEDIO 1: Caminan al punto de partida
 function caminarAlPuntoDePartida() {
     if (Object.keys(raceRunners).length === 0) {
         cerrarCarreraIngame();
@@ -486,7 +525,7 @@ function caminarAlPuntoDePartida() {
     }
 
     raceState = "WALKING_TO_START";
-    document.getElementById("race-status-title").innerText = "¡A SUS POSICIONES!";
+    document.getElementById("race-status-title").innerText = "A SUS POSICIONES";
     document.getElementById("race-status-sub").innerText = "Las corredoras se acercan al punto de partida...";
 
     for (let u in raceRunners) {
@@ -495,21 +534,18 @@ function caminarAlPuntoDePartida() {
         let img = document.getElementById(`ig-img-${u}`);
         if (img) img.src = r.sprites.walkR;
         r.state = "walkR";
-        // Se alinean todas exactamente en el punto de partida
         r.element.style.left = START_LINE_X + "px";
     }
 
-    // Al terminar de caminar (2.3s), inicia la cuenta regresiva
     setTimeout(() => {
         iniciarCuentaRegresiva();
     }, 2300);
 }
 
-// PASO INTERMEDIO 2: Pose y Cuenta Regresiva (3, 2, 1, ¡YA!)
 function iniciarCuentaRegresiva() {
     raceState = "COUNTDOWN";
-    document.getElementById("race-status-title").innerText = "🏁 ¡PREPARADAS!";
-    document.getElementById("race-status-sub").innerText = "¡Prepárate para escribir en el chat!";
+    document.getElementById("race-status-title").innerText = "PREPARADAS";
+    document.getElementById("race-status-sub").innerText = "Preparate para escribir en el chat!";
 
     for (let u in raceRunners) {
         let r = raceRunners[u];
@@ -520,17 +556,16 @@ function iniciarCuentaRegresiva() {
     }
 
     const banner = document.getElementById("race-countdown-banner");
-    const pasos = ["3", "2", "1", "¡YA!"];
+    const pasos = ["3", "2", "1", "YA!"];
     let idx = 0;
 
     function mostrarPaso() {
         banner.innerText = pasos[idx];
         banner.classList.remove("pop");
-        void banner.offsetWidth; // Forzar reinicio de animación
+        void banner.offsetWidth;
         banner.classList.add("pop");
 
         if (idx === pasos.length - 1) {
-            // Arranca la carrera en "¡YA!"
             iniciarCarreraIngame();
             setTimeout(() => {
                 banner.classList.remove("pop");
@@ -549,8 +584,8 @@ function iniciarCarreraIngame() {
     raceTimer = 60;
 
     document.getElementById("ingame-start-line").classList.add("slide-out");
-    document.getElementById("race-status-title").innerText = "¡EN MARCHA!";
-    document.getElementById("race-status-sub").innerHTML = `¡Escribe en el chat para <span class="cmd-highlight">BOOSTEAR</span> o te quedarás atrás!`;
+    document.getElementById("race-status-title").innerText = "EN MARCHA!";
+    document.getElementById("race-status-sub").innerHTML = `Chatea para acelerar o escribe <span class="cmd-highlight">BOOST</span> cuando te toque!`;
 
     let now = Date.now();
     for (let u in raceRunners) {
@@ -561,6 +596,13 @@ function iniciarCarreraIngame() {
         if (img) img.src = raceRunners[u].sprites.runSlow;
     }
 
+    // Otorgar BOOST aleatorio a alguna participante cada 8 segundos
+    if (boostGrantInterval) clearInterval(boostGrantInterval);
+    boostGrantInterval = setInterval(() => {
+        if (raceState !== "RACING") return;
+        otorgarBoostAleatorio();
+    }, 8000);
+
     if (raceInterval) clearInterval(raceInterval);
     raceInterval = setInterval(() => {
         if (raceState === "RACING") {
@@ -569,6 +611,42 @@ function iniciarCarreraIngame() {
             if (raceTimer <= 0) finalizarCarreraIngame();
         }
     }, 1000);
+}
+
+function otorgarBoostAleatorio() {
+    let now = Date.now();
+    let elegibles = Object.keys(raceRunners).filter(u => {
+        let r = raceRunners[u];
+        return !r.boostReady && now > r.boostActiveUntil;
+    });
+
+    if (elegibles.length === 0) return;
+
+    let elegido = elegibles[Math.floor(Math.random() * elegibles.length)];
+    let r = raceRunners[elegido];
+    r.boostReady = true;
+    r.element.classList.add("boost-ready");
+
+    // Si es un bot de debug, activa el BOOST automaticamente tras 1.5s para poder verlo
+    if (r.isBot) {
+        setTimeout(() => {
+            if (raceState === "RACING" && r.boostReady) {
+                activarBoostEspecial(elegido);
+            }
+        }, 1500);
+    }
+}
+
+function activarBoostEspecial(userId) {
+    let r = raceRunners[userId];
+    if (!r || !r.boostReady) return;
+
+    r.boostReady = false;
+    r.boostActiveUntil = Date.now() + SPECIAL_BOOST_DURATION;
+    r.speed = 28; // Velocidad maxima de BOOST
+
+    r.element.classList.remove("boost-ready");
+    r.element.classList.add("boost-active");
 }
 
 function updateIngameRace() {
@@ -581,15 +659,23 @@ function updateIngameRace() {
     for (let u in raceRunners) {
         let r = raceRunners[u];
 
-        // Si es bot de !debug carrera, simula boosts aleatorios
         if (r.isBot && now - r.lastBoost >= IG_BOOST_COOLDOWN && Math.random() < 0.25) {
             r.speed = Math.min(24, r.speed + 11);
             r.lastBoost = now;
         }
 
-        if (r.speed > 0.6) {
-            r.speed = Math.max(0.6, r.speed - 0.55);
+        // Mientras el BOOST especial este activo mantiene velocidad alta y borde blanco parpadeante
+        if (now < r.boostActiveUntil) {
+            r.speed = 28;
+        } else {
+            if (r.element.classList.contains("boost-active")) {
+                r.element.classList.remove("boost-active");
+            }
+            if (r.speed > 0.6) {
+                r.speed = Math.max(0.6, r.speed - 0.55);
+            }
         }
+
         r.x += r.speed;
         if (r.x > maxDist) maxDist = r.x;
         if (r.x >= GOAL_DISTANCE) someoneReachedGoal = true;
@@ -628,12 +714,14 @@ function finalizarCarreraIngame() {
     if (raceState !== "RACING") return;
     raceState = "FINISHING";
     if (raceInterval) clearInterval(raceInterval);
+    if (boostGrantInterval) clearInterval(boostGrantInterval);
 
     document.getElementById("ingame-finish-line").classList.add("show");
 
     let winnerId = null;
     let maxDist = -1;
     for (let u in raceRunners) {
+        raceRunners[u].element.classList.remove("boost-ready", "boost-active");
         if (raceRunners[u].x > maxDist) {
             maxDist = raceRunners[u].x;
             winnerId = u;
@@ -658,8 +746,8 @@ function finalizarCarreraIngame() {
                 guardarDatosNube();
             }
 
-            document.getElementById("race-status-title").innerText = `🥇 GANADORA: ${w.displayName.toUpperCase()}`;
-            document.getElementById("race-status-sub").innerText = w.isBot ? "¡Carrera de prueba finalizada!" : `¡Victoria registrada en el Hall of Fame!${premioTexto}`;
+            document.getElementById("race-status-title").innerText = `GANADORA: ${w.displayName.toUpperCase()}`;
+            document.getElementById("race-status-sub").innerText = w.isBot ? "Carrera de prueba finalizada!" : `Victoria registrada en el Hall of Fame!${premioTexto}`;
         }
 
         for (let u in raceRunners) {
@@ -683,6 +771,7 @@ function finalizarCarreraIngame() {
 
 function cerrarCarreraIngame() {
     if (raceInterval) clearInterval(raceInterval);
+    if (boostGrantInterval) clearInterval(boostGrantInterval);
     raceState = "IDLE";
     document.getElementById("ingame-race-wrapper").classList.add("hidden");
     const startLine = document.getElementById("ingame-start-line");
@@ -700,9 +789,8 @@ function actualizarRelojCarrera() {
 // =========================================================
 function iniciarDebugCarrera() {
     if (raceState !== "IDLE") cerrarCarreraIngame();
-    abrirLobbyCarrera("FREE", 6); // Lobby rápido de 6 segundos
+    abrirLobbyCarrera("FREE", 6, "#76ff03");
 
-    // Spawnea 4 bots escalonados en modo Stand para probar el flujo completo
     const bots = [
         { id: "bot1", name: "Bot_Sky", color: "#00BFFF" },
         { id: "bot2", name: "Bot_Halo", color: "#32CD32" },
@@ -728,16 +816,16 @@ function actualizarTablaUI() {
 
     let sorted = Object.values(hallOfFame).sort((a, b) => b.wins - a.wins).slice(0, 6);
     if (sorted.length === 0) {
-        list.innerHTML = `<div class="lb-row"><span>Sin registros aún</span></div>`;
+        list.innerHTML = `<div class="lb-row"><span>Sin registros aun</span></div>`;
         return;
     }
 
     let html = "";
     sorted.forEach((u, index) => {
-        let icon = index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : `#${index + 1}`;
+        let rank = `${index + 1}.`;
         html += `
             <div class="lb-row">
-                <span>${icon} ${u.name}</span>
+                <span>${rank} ${u.name}</span>
                 <span class="lb-stats">${u.wins}W | ${u.points || 0}P</span>
             </div>
         `;
