@@ -4,10 +4,10 @@
 const CHARACTERS = [
     {
         name: "Grass Wonder",
-        pose: "https://i.imgur.com/YUvWQkI.gif",     /* COMPLETAR 512px Pose */
+        pose: "https://i.imgur.com/7JToqBj.gif",     /* COMPLETAR 512px Pose */
         stand: "https://i.imgur.com/YUvWQkI.gif",    /* COMPLETAR 512px Stand */
-        walkR: "https://i.imgur.com/lhLRvI1.gif",    /* COMPLETAR 512px Walk_R */
-        walkL: "https://i.imgur.com/lhLRvI1.gif",    /* COMPLETAR 512px Walk_L */
+        walkR: "https://i.imgur.com/gpy0jqE.gif",    /* COMPLETAR 512px Walk_R */
+        walkL: "https://i.imgur.com/8St2aH6.gif",    /* COMPLETAR 512px Walk_L */
         runSlow: "https://i.imgur.com/lhLRvI1.gif",  /* COMPLETAR 64px Run_Slow */
         runFast: "https://i.imgur.com/Zw0MyPf.gif",  /* COMPLETAR 64px Run_Fast */
         celebrate: "https://i.imgur.com/bjadp5J.gif",
