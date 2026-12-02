@@ -1,5 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Racing+Sans+One&family=Montserrat:wght@700;900&display=swap');
 
+@property --border-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+
 body, html {
     margin: 0; padding: 0;
     width: 1920px; height: 1080px;
@@ -22,7 +28,7 @@ body, html {
 }
 
 /* =========================================================
-   1. MARCO DE CÁMARA 16:9 (#1a1a1a) Y WEBKIT MASK
+   1. MARCO DE CÁMARA 16:9 (#1a1a1a) + BRILLO VERDE ANIMADO
    ========================================================= */
 #camera-wrapper {
     position: absolute;
@@ -40,11 +46,40 @@ body, html {
     box-sizing: border-box;
     border: 5px solid #1a1a1a;
     border-radius: 14px;
-    box-shadow: 
-        6px 6px 0px #76ff03,
-        0 0 20px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 0 22px rgba(0, 0, 0, 0.65);
     background: transparent;
     z-index: 20;
+}
+
+/* Borde verde exterior con brillo más claro recorriendo el perímetro */
+#camera-frame::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    border-radius: 18px;
+    padding: 5px;
+    background: conic-gradient(
+        from var(--border-angle),
+        #76ff03 0%,
+        #76ff03 72%,
+        #ccff90 84%,
+        #ffffff 91%,
+        #ccff90 96%,
+        #76ff03 100%
+    );
+    -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: spinCamBorder 3.2s linear infinite;
+    filter: drop-shadow(0 0 8px rgba(118, 255, 3, 0.85));
+    pointer-events: none;
+}
+
+@keyframes spinCamBorder {
+    0%   { --border-angle: 0deg; }
+    100% { --border-angle: 360deg; }
 }
 
 .cam-label {
@@ -127,7 +162,7 @@ body, html {
 }
 
 /* =========================================================
-   2. SISTEMA DE ANUNCIOS (!anuncio - CUERDA CONECTADA)
+   2. SISTEMA DE ANUNCIOS (!anuncio - CUERDA DESDE EL CENTRO)
    ========================================================= */
 #announcement-track {
     position: absolute;
@@ -144,7 +179,7 @@ body, html {
     top: 10px;
     display: flex;
     align-items: center;
-    gap: 0; /* Sin separación para que la cuerda conecte directo */
+    gap: 0;
     will-change: transform;
 }
 
@@ -180,17 +215,27 @@ body, html {
     z-index: 2;
 }
 
-/* Cuerda metida por detrás de la corredora y del cartel para conexión continua */
 .announcer-rope {
-    width: 75px;
+    width: 115px;
     height: 6px;
-    margin: 0 -28px;
-    margin-top: 22px; /* Alineada a la altura de la cintura/manos */
+    margin-top: 22px;
     background: repeating-linear-gradient(45deg, #d7ccc8, #d7ccc8 5px, #8d6e63 5px, #8d6e63 10px);
     border-top: 1.5px solid #000;
     border-bottom: 1.5px solid #000;
     position: relative;
     z-index: 1;
+}
+
+/* Hacia la izquierda: corredora a la izquierda, cartel a la derecha */
+.announcer-group.dir-left .announcer-rope {
+    margin-left: -68px;
+    margin-right: -28px;
+}
+
+/* Hacia la derecha: cartel a la izquierda, corredora a la derecha */
+.announcer-group.dir-right .announcer-rope {
+    margin-left: -28px;
+    margin-right: -68px;
 }
 
 .announcer-banner {
@@ -203,6 +248,7 @@ body, html {
     font-weight: 900;
     font-size: 22px;
     color: #111;
+    text-transform: uppercase;
     white-space: nowrap;
     display: flex;
     align-items: center;
@@ -454,7 +500,6 @@ body, html {
     image-rendering: pixelated;
 }
 
-/* Indicador de que la corredora tiene un BOOST disponible para activar */
 .ig-boost-tag {
     position: absolute;
     top: -12px;
@@ -481,7 +526,6 @@ body, html {
     100% { transform: translateY(-5px); }
 }
 
-/* Efecto BOOST activo: borde blanco alrededor de la corredora parpadeando rápido */
 .ig-runner-box.boost-active .ig-runner-img {
     animation: boostWhiteFlash 0.12s steps(2, end) infinite;
 }
@@ -550,30 +594,45 @@ body, html {
 }
 
 /* =========================================================
-   5. TABLA DE CLASIFICACIÓN (Hall of Fame)
+   5. TABLAS DE CLASIFICACIÓN (General + Top de la Carrera)
    ========================================================= */
-#leaderboard-panel {
+#rankings-container {
     position: absolute;
     top: 50px;
     left: 40px;
-    width: 340px;
+    display: flex;
+    gap: 20px;
+    z-index: 380;
+    pointer-events: none;
+}
+
+.ranking-box {
+    width: 330px;
     background: rgba(26, 26, 26, 0.94);
     border: 4px solid #1a1a1a;
     box-shadow: 6px 6px 0px #76ff03;
     border-radius: 12px;
     padding: 16px;
-    z-index: 380;
     transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+#race-ranking-panel {
+    box-shadow: 6px 6px 0px #00e5ff;
 }
 
 .lb-header {
     font-family: 'Racing Sans One', cursive;
-    font-size: 26px;
+    font-size: 24px;
     color: #ffeb3b;
     text-align: center;
     margin-bottom: 12px;
     border-bottom: 2px solid #76ff03;
     padding-bottom: 6px;
+}
+
+.lb-header.race-header {
+    color: #00e5ff;
+    border-bottom-color: #00e5ff;
 }
 
 .lb-row {
@@ -589,4 +648,8 @@ body, html {
 
 .lb-stats {
     color: #76ff03;
+}
+
+.lb-stats.race-stat {
+    color: #00e5ff;
 }
