@@ -1,9 +1,16 @@
 <div id="ingame-scene">
 
-    <!-- 1. TABLA DE CLASIFICACIÓN (Hall of Fame) -->
-    <div id="leaderboard-panel" class="hidden">
-        <div class="lb-header">HALL OF FAME</div>
-        <div id="lb-list"></div>
+    <!-- 1. TABLAS DE CLASIFICACIÓN (General + Top de la Carrera) -->
+    <div id="rankings-container">
+        <div id="leaderboard-panel" class="ranking-box hidden">
+            <div class="lb-header">RANKING GENERAL</div>
+            <div id="lb-list"></div>
+        </div>
+
+        <div id="race-ranking-panel" class="ranking-box hidden">
+            <div class="lb-header race-header">TOP DE LA CARRERA</div>
+            <div id="race-lb-list"></div>
+        </div>
     </div>
 
     <!-- 2. SISTEMA DE ANUNCIOS (!anuncio) -->
