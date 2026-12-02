@@ -62,7 +62,6 @@ body, html {
     letter-spacing: 2px;
 }
 
-/* ZONA IZQUIERDA CON WEBKIT MASK */
 #cam-peek-mask {
     position: absolute;
     left: -230px;
@@ -128,7 +127,7 @@ body, html {
 }
 
 /* =========================================================
-   2. SISTEMA DE ANUNCIOS (!anuncio)
+   2. SISTEMA DE ANUNCIOS (!anuncio - CUERDA CONECTADA)
    ========================================================= */
 #announcement-track {
     position: absolute;
@@ -145,18 +144,16 @@ body, html {
     top: 10px;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 0; /* Sin separación para que la cuerda conecte directo */
     will-change: transform;
 }
 
-/* Izquierda -> Derecha (Usa Walk_R, cartel detrás) */
 .announcer-group.dir-right {
     flex-direction: row-reverse;
     left: -900px;
     animation: walkLeftToRight 12s linear forwards;
 }
 
-/* Derecha -> Izquierda (Usa Walk_L, cartel detrás) */
 .announcer-group.dir-left {
     flex-direction: row;
     left: 2000px;
@@ -179,6 +176,21 @@ body, html {
     object-fit: contain;
     image-rendering: pixelated;
     filter: drop-shadow(3px 4px 0 rgba(0,0,0,0.5));
+    position: relative;
+    z-index: 2;
+}
+
+/* Cuerda metida por detrás de la corredora y del cartel para conexión continua */
+.announcer-rope {
+    width: 75px;
+    height: 6px;
+    margin: 0 -28px;
+    margin-top: 22px; /* Alineada a la altura de la cintura/manos */
+    background: repeating-linear-gradient(45deg, #d7ccc8, #d7ccc8 5px, #8d6e63 5px, #8d6e63 10px);
+    border-top: 1.5px solid #000;
+    border-bottom: 1.5px solid #000;
+    position: relative;
+    z-index: 1;
 }
 
 .announcer-banner {
@@ -194,15 +206,8 @@ body, html {
     white-space: nowrap;
     display: flex;
     align-items: center;
-    gap: 12px;
-}
-
-.announcer-rope {
-    width: 28px;
-    height: 4px;
-    background: repeating-linear-gradient(45deg, #d7ccc8, #d7ccc8 4px, #8d6e63 4px, #8d6e63 8px);
-    border-top: 1px solid #000;
-    border-bottom: 1px solid #000;
+    position: relative;
+    z-index: 2;
 }
 
 /* =========================================================
@@ -298,7 +303,7 @@ body, html {
 }
 
 /* =========================================================
-   4. MINIJUEGO DE CARRERA MEJORADO
+   4. MINIJUEGO DE CARRERA + EFECTO BOOST
    ========================================================= */
 #ingame-race-wrapper {
     position: absolute;
@@ -377,7 +382,6 @@ body, html {
     overflow: hidden;
 }
 
-/* Línea blanca de partida */
 #ingame-start-line {
     position: absolute;
     left: 335px;
@@ -399,7 +403,6 @@ body, html {
     opacity: 0;
 }
 
-/* Cartel gigante de cuenta regresiva 3 - 2 - 1 - ¡YA! */
 #race-countdown-banner {
     position: absolute;
     top: 50%;
@@ -440,7 +443,6 @@ body, html {
     justify-content: flex-end;
 }
 
-/* Transición suave para cuando caminan al punto de partida */
 .ig-runner-box.walking-to-start {
     transition: left 2.2s linear !important;
 }
@@ -450,6 +452,51 @@ body, html {
     height: 100%;
     object-fit: contain;
     image-rendering: pixelated;
+}
+
+/* Indicador de que la corredora tiene un BOOST disponible para activar */
+.ig-boost-tag {
+    position: absolute;
+    top: -12px;
+    background: #ffffff;
+    color: #1a1a1a;
+    border: 2px solid #1a1a1a;
+    font-family: 'Press Start 2P', cursive;
+    font-size: 9px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    box-shadow: 2px 2px 0 #76ff03;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 30;
+}
+
+.ig-runner-box.boost-ready .ig-boost-tag {
+    opacity: 1;
+    animation: boostTagPulse 0.4s ease-in-out infinite alternate;
+}
+
+@keyframes boostTagPulse {
+    0%   { transform: translateY(0); }
+    100% { transform: translateY(-5px); }
+}
+
+/* Efecto BOOST activo: borde blanco alrededor de la corredora parpadeando rápido */
+.ig-runner-box.boost-active .ig-runner-img {
+    animation: boostWhiteFlash 0.12s steps(2, end) infinite;
+}
+
+@keyframes boostWhiteFlash {
+    0% {
+        filter:
+            drop-shadow(3px 0 0 #ffffff)
+            drop-shadow(-3px 0 0 #ffffff)
+            drop-shadow(0 3px 0 #ffffff)
+            drop-shadow(0 -3px 0 #ffffff);
+    }
+    50% {
+        filter: none;
+    }
 }
 
 .ig-runner-name {
