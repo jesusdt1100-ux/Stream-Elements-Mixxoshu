@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Racing+Sans+One&family=Montserrat:wght@700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Press+Start+2P&family=Racing+Sans+One&family=Montserrat:wght@700;900&display=swap');
 
 @property --border-angle {
     syntax: '<angle>';
@@ -51,7 +51,6 @@ body, html {
     z-index: 20;
 }
 
-/* Borde verde exterior con brillo más claro recorriendo el perímetro */
 #camera-frame::before {
     content: "";
     position: absolute;
@@ -162,6 +161,252 @@ body, html {
 }
 
 /* =========================================================
+   1.5 CHAT BURBUJA SIN FONDO (DEBAJO DE LA CÁMARA, CON DESVANECIMIENTO)
+   ========================================================= */
+#ingame-chat-wrapper {
+    position: absolute;
+    top: 345px;
+    bottom: 35px;
+    right: 40px;
+    width: 480px;
+    z-index: 280;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    box-sizing: border-box;
+    padding: 48px 10px 10px 10px;
+    overflow: hidden;
+    font-family: 'Inter', sans-serif;
+    /* Desvanecimiento progresivo al llegar arriba */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.35) 10%, #000 22%, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.35) 10%, #000 22%, #000 100%);
+}
+
+#ingame-streak-bar {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%) scale(1);
+    z-index: 25;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(16, 22, 18, 0.94);
+    border: 2px solid #76ff03;
+    border-radius: 999px;
+    padding: 5px 16px;
+    box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.65),
+        0 0 12px rgba(118, 255, 3, 0.45);
+    transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+#ingame-streak-bar.hidden {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-14px) scale(0.85);
+    pointer-events: none;
+}
+
+#ingame-streak-bar.pulse {
+    animation: igStreakPop 0.32s cubic-bezier(0.18, 0.89, 0.32, 1.35);
+}
+
+@keyframes igStreakPop {
+    0%   { transform: translateX(-50%) scale(0.9); }
+    50%  { transform: translateX(-50%) scale(1.16); }
+    100% { transform: translateX(-50%) scale(1); }
+}
+
+#ig-streak-img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+}
+
+.ig-streak-label {
+    font-family: 'Racing Sans One', cursive;
+    font-size: 15px;
+    letter-spacing: 1.5px;
+    color: #ccff90;
+}
+
+#ig-streak-count {
+    font-family: 'Racing Sans One', cursive;
+    font-size: 21px;
+    color: #76ff03;
+    text-shadow: 0 0 8px rgba(118, 255, 3, 0.7);
+}
+
+#ingame-chat-messages {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ig-chat-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+    transition: opacity 0.85s ease, transform 0.85s ease, filter 0.85s ease;
+    animation: igBubblePopIn 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.25);
+}
+
+.ig-chat-wrapper.fading-out {
+    opacity: 0 !important;
+    transform: translateY(-16px) scale(0.96) !important;
+    filter: blur(2px);
+    animation: none !important;
+}
+
+@keyframes igBubblePopIn {
+    0%   { opacity: 0; transform: translateY(18px) scale(0.96); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ig-chat-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--tag-bg, #5eead4);
+    color: #090c10;
+    font-weight: 800;
+    font-size: 13px;
+    padding: 4px 12px 4px 9px;
+    border-radius: 8px 8px 8px 0;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--tag-bg, #5eead4) 55%, transparent);
+    position: relative;
+    z-index: 2;
+    margin-bottom: -1px;
+    letter-spacing: 0.2px;
+}
+
+.ig-badge-icon {
+    width: 13px;
+    height: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.ig-badge-role {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    background: rgba(0, 0, 0, 0.18);
+    padding: 1px 5px;
+    border-radius: 4px;
+    letter-spacing: 0.4px;
+}
+
+.ig-chat-body {
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(14, 18, 24, 0.84);
+    backdrop-filter: blur(6px);
+    border: 1.5px solid color-mix(in srgb, var(--tag-bg, #5eead4) 75%, transparent);
+    border-radius: 0 12px 12px 12px;
+    padding: 9px 14px 9px 16px;
+    position: relative;
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.55),
+        0 0 9px color-mix(in srgb, var(--tag-bg, #5eead4) 32%, transparent),
+        inset 0 0 8px color-mix(in srgb, var(--tag-bg, #5eead4) 14%, transparent);
+}
+
+.ig-chat-body::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--tag-bg, #5eead4);
+    box-shadow: 0 0 6px var(--tag-bg, #5eead4);
+}
+
+.ig-chat-text {
+    color: #f8fafc;
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.42;
+    word-wrap: break-word;
+    padding-left: 4px;
+}
+
+.ig-chat-emote {
+    height: 26px;
+    width: auto;
+    vertical-align: middle;
+    margin: -4px 2px;
+    display: inline-block;
+}
+
+.ig-chat-text.emote-only .ig-chat-emote {
+    height: 36px;
+    margin: 0 3px;
+}
+
+.ig-chat-wrapper.lurk-party {
+    animation:
+        igBubblePopIn 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.25),
+        igPartyHue 2.2s linear infinite,
+        igPartyBounce 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes igPartyHue {
+    0%   { filter: hue-rotate(0deg) saturate(1.35); }
+    100% { filter: hue-rotate(360deg) saturate(1.35); }
+}
+
+@keyframes igPartyBounce {
+    0%   { transform: translateY(0px); }
+    100% { transform: translateY(-3px); }
+}
+
+.ig-chat-event-pill {
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(14, 18, 24, 0.88);
+    backdrop-filter: blur(6px);
+    border: 1.5px solid var(--event-color, #38bdf8);
+    border-radius: 999px;
+    padding: 7px 18px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #f8fafc;
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.55),
+        0 0 9px color-mix(in srgb, var(--event-color, #38bdf8) 38%, transparent);
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+    transition: opacity 0.85s ease, transform 0.85s ease, filter 0.85s ease;
+    animation: igBubblePopIn 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.25);
+}
+
+.ig-chat-event-pill.fading-out {
+    opacity: 0 !important;
+    transform: translateY(-16px) scale(0.96) !important;
+    filter: blur(2px);
+    animation: none !important;
+}
+
+.ig-chat-event-user {
+    color: var(--event-color, #38bdf8);
+    font-weight: 800;
+}
+
+/* =========================================================
    2. SISTEMA DE ANUNCIOS (!anuncio - CUERDA DESDE EL CENTRO)
    ========================================================= */
 #announcement-track {
@@ -226,13 +471,11 @@ body, html {
     z-index: 1;
 }
 
-/* Hacia la izquierda: corredora a la izquierda, cartel a la derecha */
 .announcer-group.dir-left .announcer-rope {
     margin-left: -68px;
     margin-right: -28px;
 }
 
-/* Hacia la derecha: cartel a la izquierda, corredora a la derecha */
 .announcer-group.dir-right .announcer-rope {
     margin-left: -28px;
     margin-right: -68px;
