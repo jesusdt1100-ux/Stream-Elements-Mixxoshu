@@ -3,7 +3,7 @@ let lurkHueTimeout = null;
 let lurkPaletteIndex = 0;
 
 // Estado del Emote Streak (entre mensajes distintos)
-let currentStreakEmote = null; // { name, url }
+let currentStreakEmote = null;
 let currentStreakCount = 0;
 let streakHideTimeout = null;
 
@@ -60,13 +60,11 @@ function recibirEvento(obj) {
     const text = (data.text || "").trim();
     if (!text) return;
 
-    // Detectar !lurk o lurk -> Modo party en burbuja + cambio de zigzags
     const esLurk = /\blurk\b/i.test(text);
     if (esLurk) {
         cambiarTonalidadZigzags();
     }
 
-    // Procesar emotes públicos (Twitch) y personalizados (Canal, 7TV, BTTV, FFZ)
     const parsed = renderizarTextoConEmotes(text, data);
     actualizarEmoteStreak(parsed.uniqueEmotes);
 
@@ -82,7 +80,6 @@ function recibirEvento(obj) {
 function renderizarTextoConEmotes(text, data) {
     const emoteMap = new Map();
 
-    // 1. Emotes estructurados de StreamElements (incluye emotes personalizados de Twitch, 7TV, BTTV, FFZ)
     if (Array.isArray(data.emotes)) {
         data.emotes.forEach(em => {
             const name = em.name || em.code;
@@ -100,7 +97,6 @@ function renderizarTextoConEmotes(text, data) {
         });
     }
 
-    // 2. Respaldo desde tags.emotes crudos de IRC/Twitch (ej. "25:0-4,6-10/emotesv2_xxx:12-20")
     if (data.tags && typeof data.tags.emotes === "string" && data.tags.emotes.length > 0) {
         const grupos = data.tags.emotes.split("/");
         grupos.forEach(grupo => {
@@ -117,7 +113,6 @@ function renderizarTextoConEmotes(text, data) {
         });
     }
 
-    // Reemplazar tokens manteniendo el texto escapado de forma segura
     const tokens = text.split(/(\s+)/);
     const uniqueEmotes = new Map();
     let hasNonEmoteText = false;
@@ -163,7 +158,6 @@ function actualizarEmoteStreak(uniqueEmotesEnMensaje) {
         return;
     }
 
-    // Buscar si alguno de los emotes de este mensaje continúa la racha actual
     let matched = null;
     if (currentStreakEmote) {
         matched = uniqueEmotesEnMensaje.find(e => e.name === currentStreakEmote.name);
@@ -176,7 +170,6 @@ function actualizarEmoteStreak(uniqueEmotesEnMensaje) {
         currentStreakCount = 1;
     }
 
-    // Solo mostrar cuando hay más de 2 del mismo emote en mensajes distintos
     if (currentStreakCount > 2) {
         imgEl.src = currentStreakEmote.url;
         countEl.textContent = `x${currentStreakCount}`;
@@ -311,7 +304,6 @@ function agregarBurbujaChat(username, renderedHtml, emoteOnly, color, badgeInfo,
     const wrapper = document.createElement("div");
     wrapper.className = esLurk ? "chat-bubble-wrapper lurk-party" : "chat-bubble-wrapper";
     wrapper.style.setProperty("--tag-bg", color);
-    wrapper.style.setProperty("--tag-border", color);
 
     const tagPill = document.createElement("div");
     tagPill.className = "chat-tag-pill";
