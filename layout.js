@@ -1,250 +1,451 @@
-const MAX_CHAT_ITEMS = 9;
-let lurkHueTimeout = null;
-let lurkPaletteIndex = 0;
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Racing+Sans+One&display=swap');
 
-const LURK_CLASSES = [
-    "lurk-violet",
-    "lurk-cyan",
-    "lurk-magenta",
-    "lurk-gold"
-];
-
-const FALLBACK_COLORS = [
-    "#7dd3fc",
-    "#5eead4",
-    "#86efac",
-    "#f0abfc",
-    "#fda4af",
-    "#fde047"
-];
-
-function iniciarOverlay(obj) {
-    // Listo para recibir eventos en vivo de StreamElements
+@property --border-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
 }
 
-function recibirEvento(obj) {
-    if (!obj || !obj.detail) return;
-    const listener = obj.detail.listener;
-    const event = obj.detail.event;
-
-    if (listener === "follower-latest") {
-        agregarEventoPill(event.name || "Nuevo Follower", "just followed!", "#7dd3fc", "heart");
-        return;
-    }
-
-    if (listener === "subscriber-latest") {
-        const meses = event.amount ? ` - ${event.amount} months!` : "!";
-        agregarEventoPill(event.name || "Suscriptor", `subscribed${meses}`, "#a5b4fc", "star");
-        return;
-    }
-
-    if (listener === "cheer-latest") {
-        agregarEventoPill(event.name || "Chatter", `cheered ${event.amount || ""} bits!`, "#fdba74", "coin");
-        return;
-    }
-
-    if (listener === "tip-latest") {
-        agregarEventoPill(event.name || "Donador", `tipped $${event.amount || ""}!`, "#fdba74", "coin");
-        return;
-    }
-
-    if (listener !== "message") return;
-
-    const data = event.data;
-    const displayName = data.displayName || "Usuario";
-    const text = (data.text || "").trim();
-    if (!text) return;
-
-    const esLurk = /\blurk\b/i.test(text);
-    if (esLurk) {
-        cambiarTonalidadZigzags();
-    }
-
-    const badgeInfo = obtenerEmblemaUsuario(data);
-    const userColor = obtenerColorUsuario(data, displayName);
-
-    agregarBurbujaChat(displayName, text, userColor, badgeInfo, esLurk);
+body, html {
+    margin: 0;
+    padding: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: transparent;
+    font-family: 'Inter', sans-serif;
 }
 
-function cambiarTonalidadZigzags() {
-    const zigzagLayer = document.getElementById("zigzag-layer");
-    if (!zigzagLayer) return;
-
-    LURK_CLASSES.forEach(cls => zigzagLayer.classList.remove(cls));
-
-    const nextClass = LURK_CLASSES[lurkPaletteIndex % LURK_CLASSES.length];
-    lurkPaletteIndex++;
-    zigzagLayer.classList.add(nextClass);
-
-    if (lurkHueTimeout) clearTimeout(lurkHueTimeout);
-    lurkHueTimeout = setTimeout(() => {
-        LURK_CLASSES.forEach(cls => zigzagLayer.classList.remove(cls));
-    }, 12000);
+#layout-scene {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
 }
 
-function obtenerEmblemaUsuario(data) {
-    let badgesStr = "";
-    if (data.tags && data.tags.badges) {
-        badgesStr = String(data.tags.badges).toLowerCase();
-    }
-    if (Array.isArray(data.badges)) {
-        badgesStr += " " + data.badges.map(b => (b.type || b.name || "")).join(" ").toLowerCase();
-    }
-
-    if (badgesStr.includes("broadcaster")) {
-        return { role: "HOST", icon: getBadgeSVG("crown") };
-    }
-    if (badgesStr.includes("moderator") || (data.tags && (data.tags.mod === "1" || data.tags.mod === true))) {
-        return { role: "MOD", icon: getBadgeSVG("shield") };
-    }
-    if (badgesStr.includes("vip")) {
-        return { role: "VIP", icon: getBadgeSVG("diamond") };
-    }
-    if (badgesStr.includes("subscriber") || (data.tags && (data.tags.subscriber === "1" || data.tags.subscriber === true))) {
-        return { role: "SUB", icon: getBadgeSVG("star") };
-    }
-    return { role: "", icon: getBadgeSVG("play") };
+#bg-cutout {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    z-index: 1;
+    pointer-events: none;
 }
 
-function getBadgeSVG(type) {
-    switch (type) {
-        case "crown":
-            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 12h12l1-7-4 3-3-5-3 5-4-3 1 7zm0 1.5h12V15H2v-1.5z"/></svg>`;
-        case "shield":
-            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L2 3.5v4.2c0 3.7 2.6 7.1 6 8.3 3.4-1.2 6-4.6 6-8.3V3.5L8 1z"/></svg>`;
-        case "diamond":
-            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L2 8l6 7 6-7-6-7z"/></svg>`;
-        case "star":
-            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7-3.4-3.3 4.7-.7L8 1.2z"/></svg>`;
-        case "heart":
-            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 14s-5.5-3.6-5.5-7.6C2.5 4.2 4.2 2.5 6.2 2.5c1.1 0 1.8.6 1.8.6s.7-.6 1.8-.6c2 0 3.7 1.7 3.7 3.9C13.5 10.4 8 14 8 14z"/></svg>`;
-        case "coin":
-            return `<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="6.5"/></svg>`;
-        default:
-            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.5l7 4.5-7 4.5v-9z"/></svg>`;
-    }
+/* =========================================================
+   ZIGZAGS REDONDEADOS QUE SE EXPANDEN EN Y + CAMBIO CON !LURK
+   ========================================================= */
+#zigzag-layer {
+    color: rgba(118, 255, 3, 0.14);
+    transform-origin: 960px 540px;
+    animation: zigzagExpandY 5.5s ease-in-out infinite alternate;
+    transition: color 1.1s ease, filter 1.1s ease;
 }
 
-function obtenerColorUsuario(data, username) {
-    if (data.tags && data.tags.color && /^#[0-9A-F]{6}$/i.test(data.tags.color)) {
-        return aclararColorTwitch(data.tags.color);
-    }
-    let hash = 0;
-    for (let i = 0; i < username.length; i++) {
-        hash = username.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    return FALLBACK_COLORS[Math.abs(hash) % FALLBACK_COLORS.length];
+@keyframes zigzagExpandY {
+    0%   { transform: scaleY(0.86) translateY(-12px); }
+    50%  { transform: scaleY(1.22) translateY(0px); }
+    100% { transform: scaleY(0.92) translateY(12px); }
 }
 
-function aclararColorTwitch(hex) {
-    const clean = hex.replace("#", "");
-    let r = parseInt(clean.substring(0, 2), 16) / 255;
-    let g = parseInt(clean.substring(2, 4), 16) / 255;
-    let b = parseInt(clean.substring(4, 6), 16) / 255;
-
-    let max = Math.max(r, g, b);
-    let min = Math.min(r, g, b);
-    let h = 0;
-    let s = 0;
-    let l = (max + min) / 2;
-
-    if (max !== min) {
-        let d = max - min;
-        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-        switch (max) {
-            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-            case g: h = (b - r) / d + 2; break;
-            case b: h = (r - g) / d + 4; break;
-        }
-        h /= 6;
-    }
-
-    let hueDeg = Math.round(h * 360);
-    let satPct = Math.max(78, Math.round(s * 100));
-    let lightPct = Math.max(72, Math.round(l * 100));
-
-    return `hsl(${hueDeg}, ${satPct}%, ${lightPct}%)`;
+#zigzag-layer.lurk-violet {
+    color: rgba(196, 160, 255, 0.36);
+    filter: drop-shadow(0 0 12px rgba(179, 136, 255, 0.55));
 }
 
-function agregarBurbujaChat(username, text, color, badgeInfo, esLurk = false) {
-    const container = document.getElementById("chat-messages");
-    if (!container) return;
-
-    const wrapper = document.createElement("div");
-    wrapper.className = esLurk ? "chat-bubble-wrapper lurk-highlight" : "chat-bubble-wrapper";
-    wrapper.style.setProperty("--tag-bg", color);
-    wrapper.style.setProperty("--tag-border", color);
-    wrapper.style.setProperty("--tag-glow", color);
-    wrapper.style.setProperty("--tag-inner-glow", "rgba(255, 255, 255, 0.05)");
-
-    const tagPill = document.createElement("div");
-    tagPill.className = "chat-tag-pill";
-
-    const iconSpan = document.createElement("span");
-    iconSpan.className = "badge-icon";
-    iconSpan.innerHTML = badgeInfo.icon;
-    tagPill.appendChild(iconSpan);
-
-    const nameSpan = document.createElement("span");
-    nameSpan.textContent = username;
-    tagPill.appendChild(nameSpan);
-
-    if (badgeInfo.role) {
-        const roleSpan = document.createElement("span");
-        roleSpan.className = "badge-role-label";
-        roleSpan.textContent = badgeInfo.role;
-        tagPill.appendChild(roleSpan);
-    }
-
-    const body = document.createElement("div");
-    body.className = "chat-bubble-body";
-
-    const textEl = document.createElement("div");
-    textEl.className = "chat-bubble-text";
-    textEl.textContent = text;
-
-    body.appendChild(textEl);
-    wrapper.appendChild(tagPill);
-    wrapper.appendChild(body);
-    container.appendChild(wrapper);
-
-    limpiarExcesoChat(container);
+#zigzag-layer.lurk-cyan {
+    color: rgba(64, 238, 255, 0.36);
+    filter: drop-shadow(0 0 12px rgba(0, 229, 255, 0.55));
 }
 
-function agregarEventoPill(username, actionText, color, iconType) {
-    const container = document.getElementById("chat-messages");
-    if (!container) return;
-
-    const pill = document.createElement("div");
-    pill.className = "chat-event-pill";
-    pill.style.setProperty("--event-color", color);
-    pill.style.setProperty("--event-glow", color);
-
-    const iconSpan = document.createElement("span");
-    iconSpan.className = "badge-icon";
-    iconSpan.style.color = color;
-    iconSpan.innerHTML = getBadgeSVG(iconType);
-
-    const textSpan = document.createElement("span");
-    textSpan.innerHTML = `<span class="chat-event-user">${escapeHTML(username)}</span> ${escapeHTML(actionText)}`;
-
-    pill.appendChild(iconSpan);
-    pill.appendChild(textSpan);
-    container.appendChild(pill);
-
-    limpiarExcesoChat(container);
+#zigzag-layer.lurk-magenta {
+    color: rgba(255, 102, 158, 0.36);
+    filter: drop-shadow(0 0 12px rgba(255, 64, 129, 0.55));
 }
 
-function limpiarExcesoChat(container) {
-    while (container.children.length > MAX_CHAT_ITEMS) {
-        container.removeChild(container.firstChild);
-    }
+#zigzag-layer.lurk-gold {
+    color: rgba(255, 224, 102, 0.36);
+    filter: drop-shadow(0 0 12px rgba(255, 215, 64, 0.55));
 }
 
-function escapeHTML(str) {
-    return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+/* =========================================================
+   MARCO NEÓN UNIFICADO (GAMEPLAY, CÁMARA Y CHAT)
+   ========================================================= */
+.neon-frame {
+    position: absolute;
+    box-sizing: border-box;
+    border: 3px solid #76ff03;
+    border-radius: 14px;
+    box-shadow:
+        0 0 14px rgba(118, 255, 3, 0.75),
+        0 0 32px rgba(118, 255, 3, 0.35),
+        inset 0 0 12px rgba(118, 255, 3, 0.3);
+    z-index: 10;
+    pointer-events: none;
+}
+
+.neon-frame::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 16px;
+    padding: 4px;
+    background: conic-gradient(
+        from var(--border-angle),
+        transparent 0%,
+        transparent 74%,
+        rgba(118, 255, 3, 0.7) 83%,
+        #ccff90 90%,
+        #ffffff 95%,
+        #ccff90 98%,
+        transparent 100%
+    );
+    -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: spinNeonBorder 3.6s linear infinite;
+    z-index: 15;
+    pointer-events: none;
+}
+
+.neon-frame::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 18px;
+    padding: 6px;
+    background: conic-gradient(
+        from var(--border-angle),
+        transparent 0%,
+        transparent 76%,
+        rgba(118, 255, 3, 0.65) 86%,
+        rgba(255, 255, 255, 0.9) 95%,
+        transparent 100%
+    );
+    -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    filter: blur(7px);
+    animation: spinNeonBorder 3.6s linear infinite;
+    z-index: 14;
+    pointer-events: none;
+}
+
+@keyframes spinNeonBorder {
+    0%   { --border-angle: 0deg; }
+    100% { --border-angle: 360deg; }
+}
+
+/* =========================================================
+   PROPORCIONES DE PANTALLA, CÁMARA Y CHAT
+   ========================================================= */
+#gameplay-frame {
+    left: 45px;
+    top: 145px;
+    width: 1340px;
+    height: 754px; /* 16:9 exacto */
+}
+
+#camera-frame {
+    left: 1430px;
+    top: 35px;
+    width: 450px;
+    height: 253px; /* 16:9 exacto */
+}
+
+#chat-frame {
+    left: 1430px;
+    top: 320px;
+    width: 450px;
+    height: 725px;
+    background: rgba(12, 15, 19, 0.9);
+    backdrop-filter: blur(8px);
+}
+
+/* =========================================================
+   EMOTE STREAK SUPERIOR (SOLO SI > 2 EN MENSAJES DISTINTOS)
+   ========================================================= */
+#emote-streak-bar {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%) scale(1);
+    z-index: 25;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(16, 22, 18, 0.96);
+    border: 2px solid #76ff03;
+    border-radius: 999px;
+    padding: 6px 18px;
+    box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.65),
+        0 0 12px rgba(118, 255, 3, 0.45);
+    transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+#emote-streak-bar.hidden {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-16px) scale(0.85);
+    pointer-events: none;
+}
+
+#emote-streak-bar.pulse {
+    animation: streakPop 0.32s cubic-bezier(0.18, 0.89, 0.32, 1.35);
+}
+
+@keyframes streakPop {
+    0%   { transform: translateX(-50%) scale(0.9); }
+    50%  { transform: translateX(-50%) scale(1.16); }
+    100% { transform: translateX(-50%) scale(1); }
+}
+
+#streak-emote-img {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+}
+
+.streak-label {
+    font-family: 'Racing Sans One', cursive;
+    font-size: 16px;
+    letter-spacing: 1.5px;
+    color: #ccff90;
+}
+
+#streak-count {
+    font-family: 'Racing Sans One', cursive;
+    font-size: 22px;
+    color: #76ff03;
+    text-shadow: 0 0 8px rgba(118, 255, 3, 0.7);
+}
+
+/* =========================================================
+   VIEWPORT Y BURBUJAS DE CHAT (FORMATO LIMPIO + MODO PARTY)
+   ========================================================= */
+#chat-viewport {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 11px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    box-sizing: border-box;
+    padding: 18px 18px;
+}
+
+#chat-messages {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.chat-bubble-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    animation: bubblePopIn 0.26s cubic-bezier(0.18, 0.89, 0.32, 1.25) forwards;
+}
+
+@keyframes bubblePopIn {
+    0%   { opacity: 0; transform: translateY(14px) scale(0.96); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.chat-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--tag-bg, #5eead4);
+    color: #090c10;
+    font-weight: 800;
+    font-size: 13px;
+    padding: 4px 12px 4px 9px;
+    border-radius: 8px 8px 8px 0;
+    position: relative;
+    z-index: 2;
+    margin-bottom: -1px;
+    letter-spacing: 0.2px;
+}
+
+.badge-icon {
+    width: 13px;
+    height: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.badge-role-label {
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    background: rgba(0, 0, 0, 0.18);
+    padding: 1px 5px;
+    border-radius: 4px;
+    letter-spacing: 0.4px;
+}
+
+.chat-bubble-body {
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(18, 22, 29, 0.94);
+    border: 1.5px solid var(--tag-border, rgba(94, 234, 212, 0.55));
+    border-radius: 0 12px 12px 12px;
+    padding: 10px 14px 10px 16px;
+    position: relative;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.chat-bubble-body::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--tag-bg, #5eead4);
+}
+
+.chat-bubble-text {
+    color: #f8fafc;
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    word-wrap: break-word;
+    padding-left: 4px;
+}
+
+/* Imágenes de emotes dentro del chat */
+.chat-emote {
+    height: 26px;
+    width: auto;
+    vertical-align: middle;
+    margin: -4px 2px;
+    display: inline-block;
+}
+
+/* Cuando el mensaje es solo emotes, se ven un poco más grandes */
+.chat-bubble-text.emote-only .chat-emote {
+    height: 36px;
+    margin: 0 3px;
+}
+
+/* MODO PARTY EXCLUSIVO PARA !LURK (Mantiene formato normal de burbuja) */
+.chat-bubble-wrapper.lurk-party {
+    animation:
+        bubblePopIn 0.26s cubic-bezier(0.18, 0.89, 0.32, 1.25) forwards,
+        lurkPartyHue 2.2s linear infinite,
+        lurkPartyBounce 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes lurkPartyHue {
+    0%   { filter: hue-rotate(0deg) saturate(1.35); }
+    100% { filter: hue-rotate(360deg) saturate(1.35); }
+}
+
+@keyframes lurkPartyBounce {
+    0%   { transform: translateY(0px); }
+    100% { transform: translateY(-3px); }
+}
+
+/* Píldora centrada para eventos (Follow, Sub, Bits/Tips) */
+.chat-event-pill {
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(16, 20, 28, 0.95);
+    border: 1.5px solid var(--event-color, #38bdf8);
+    border-radius: 999px;
+    padding: 7px 18px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #f8fafc;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    animation: bubblePopIn 0.26s cubic-bezier(0.18, 0.89, 0.32, 1.25) forwards;
+}
+
+.chat-event-user {
+    color: var(--event-color, #38bdf8);
+    font-weight: 800;
+}
+
+/* =========================================================
+   BURBUJA NEÓN FLOTANTE DE REDES SOCIALES (Abajo a la izquierda)
+   ========================================================= */
+#social-bubble {
+    position: absolute;
+    left: 45px;
+    bottom: 38px;
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 22px;
+    background: rgba(13, 17, 15, 0.92);
+    backdrop-filter: blur(8px);
+    border: 2.5px solid #76ff03;
+    border-radius: 999px;
+    box-shadow:
+        0 0 18px rgba(118, 255, 3, 0.55),
+        0 0 36px rgba(118, 255, 3, 0.22),
+        inset 0 0 14px rgba(118, 255, 3, 0.22);
+    animation: floatSocialBubble 3.6s ease-in-out infinite;
+    z-index: 25;
+}
+
+@keyframes floatSocialBubble {
+    0%, 100% { transform: translateY(0px); }
+    50%      { transform: translateY(-7px); }
+}
+
+.social-icons-group {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.social-icon-chip {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(118, 255, 3, 0.12);
+    border: 1.5px solid rgba(118, 255, 3, 0.55);
+    color: #ccff90;
+    box-shadow: 0 0 10px rgba(118, 255, 3, 0.35);
+}
+
+.social-icon-chip svg {
+    width: 17px;
+    height: 17px;
+}
+
+.social-divider {
+    width: 2px;
+    height: 24px;
+    background: linear-gradient(to bottom, transparent, #76ff03, transparent);
+    opacity: 0.75;
+}
+
+.social-handle {
+    font-family: 'Racing Sans One', cursive;
+    font-size: 27px;
+    letter-spacing: 2px;
+    color: #ffffff;
+    text-shadow:
+        0 0 10px rgba(118, 255, 3, 0.7),
+        2px 2px 0 #000;
 }
