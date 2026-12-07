@@ -1,0 +1,47 @@
+<div id="layout-scene">
+
+    <!-- FONDO OSCURO CON RECORTES TRANSPARENTES PARA GAMEPLAY Y CÁMARA -->
+    <svg id="bg-cutout" viewBox="0 0 1920 1080" preserveAspectRatio="none">
+        <defs>
+            <mask id="overlay-mask">
+                <!-- Todo blanco = visible (fondo oscuro) -->
+                <rect x="0" y="0" width="1920" height="1080" fill="white" />
+                <!-- Recorte transparente: GAMEPLAY (1340x754 - 16:9) -->
+                <rect x="45" y="145" width="1340" height="754" rx="14" ry="14" fill="black" />
+                <!-- Recorte transparente: CÁMARA (450x253 - 16:9) -->
+                <rect x="1430" y="35" width="450" height="253" rx="14" ry="14" fill="black" />
+            </mask>
+        </defs>
+        <rect x="0" y="0" width="1920" height="1080" fill="#0d0f0d" mask="url(#overlay-mask)" />
+    </svg>
+
+    <!-- 1. MARCO DE GAMEPLAY (16:9) -->
+    <div id="gameplay-frame" class="neon-frame">
+        <!-- Destellos decorativos en esquinas opuestas -->
+        <svg class="sparkle sparkle-tr" viewBox="0 0 64 64">
+            <path d="M32 2 C34 22 42 30 62 32 C42 34 34 42 32 62 C30 42 22 34 2 32 C22 30 30 22 32 2 Z" />
+        </svg>
+        <svg class="sparkle sparkle-bl" viewBox="0 0 64 64">
+            <path d="M32 2 C34 22 42 30 62 32 C42 34 34 42 32 62 C30 42 22 34 2 32 C22 30 30 22 32 2 Z" />
+        </svg>
+    </div>
+
+    <!-- 2. MARCO DE CÁMARA (16:9) -->
+    <div id="camera-frame" class="neon-frame"></div>
+
+    <!-- 3. PANEL DE CHAT INTEGRADO -->
+    <div id="chat-frame" class="neon-frame">
+        <div id="chat-messages"></div>
+    </div>
+
+    <!-- 4. REDES SOCIALES (Abajo a la izquierda) -->
+    <div id="social-badge">
+        <svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+        </svg>
+        <span class="social-name">MIXXOSHU</span>
+    </div>
+
+</div>
