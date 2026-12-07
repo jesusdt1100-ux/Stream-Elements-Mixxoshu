@@ -48,25 +48,24 @@ body, html {
     100% { transform: scaleY(0.92) translateY(12px); }
 }
 
-/* Tonalidades dinámicas cuando se activa !lurk */
 #zigzag-layer.lurk-violet {
-    color: rgba(179, 136, 255, 0.34);
-    filter: drop-shadow(0 0 10px rgba(179, 136, 255, 0.45));
+    color: rgba(196, 160, 255, 0.36);
+    filter: drop-shadow(0 0 12px rgba(179, 136, 255, 0.55));
 }
 
 #zigzag-layer.lurk-cyan {
-    color: rgba(0, 229, 255, 0.34);
-    filter: drop-shadow(0 0 10px rgba(0, 229, 255, 0.45));
+    color: rgba(64, 238, 255, 0.36);
+    filter: drop-shadow(0 0 12px rgba(0, 229, 255, 0.55));
 }
 
 #zigzag-layer.lurk-magenta {
-    color: rgba(255, 64, 129, 0.34);
-    filter: drop-shadow(0 0 10px rgba(255, 64, 129, 0.45));
+    color: rgba(255, 102, 158, 0.36);
+    filter: drop-shadow(0 0 12px rgba(255, 64, 129, 0.55));
 }
 
 #zigzag-layer.lurk-gold {
-    color: rgba(255, 215, 64, 0.34);
-    filter: drop-shadow(0 0 10px rgba(255, 215, 64, 0.45));
+    color: rgba(255, 224, 102, 0.36);
+    filter: drop-shadow(0 0 12px rgba(255, 215, 64, 0.55));
 }
 
 /* =========================================================
@@ -102,7 +101,7 @@ body, html {
     -webkit-mask-composite: xor;
     mask-composite: exclude;
     animation: spinNeonBorder 4s linear infinite;
-    filter: drop-shadow(0 0 8px rgba(118, 255, 3, 0.55));
+    filter: drop-shadow(0 0 8px rgba(118, 255, 3, 0.6));
     pointer-events: none;
 }
 
@@ -133,8 +132,14 @@ body, html {
     top: 320px;
     width: 450px;
     height: 725px;
-    background: rgba(12, 14, 18, 0.88);
+    background: rgba(12, 15, 19, 0.9);
     backdrop-filter: blur(8px);
+    /* Reborde neón adicional exterior e interior */
+    border: 2.5px solid #76ff03;
+    box-shadow:
+        0 0 22px rgba(118, 255, 3, 0.45),
+        0 0 42px rgba(118, 255, 3, 0.18),
+        inset 0 0 22px rgba(118, 255, 3, 0.22);
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -143,7 +148,7 @@ body, html {
 }
 
 /* =========================================================
-   BURBUJAS DE CHAT ESTILO REFERENCIA + ETIQUETAS DE EMBLEMA
+   BURBUJAS DE CHAT + ETIQUETAS DE EMBLEMA + EFECTO !LURK
    ========================================================= */
 #chat-messages {
     width: 100%;
@@ -166,18 +171,17 @@ body, html {
     100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* Etiqueta superior con el emblema y el nombre del usuario */
 .chat-tag-pill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     background: var(--tag-bg, #5eead4);
-    color: #0b0e14;
+    color: #090c10;
     font-weight: 800;
     font-size: 13px;
     padding: 4px 12px 4px 9px;
     border-radius: 8px 8px 8px 0;
-    box-shadow: 0 0 14px var(--tag-glow, rgba(94, 234, 212, 0.45));
+    box-shadow: 0 0 14px var(--tag-glow, rgba(94, 234, 212, 0.55));
     position: relative;
     z-index: 2;
     margin-bottom: -2px;
@@ -197,27 +201,25 @@ body, html {
     font-size: 9px;
     font-weight: 800;
     text-transform: uppercase;
-    background: rgba(0, 0, 0, 0.16);
+    background: rgba(0, 0, 0, 0.18);
     padding: 1px 5px;
     border-radius: 4px;
     letter-spacing: 0.4px;
 }
 
-/* Cuerpo de la burbuja de mensaje */
 .chat-bubble-body {
     width: 100%;
     box-sizing: border-box;
-    background: rgba(18, 21, 28, 0.92);
-    border: 1.5px solid var(--tag-border, rgba(94, 234, 212, 0.35));
+    background: rgba(18, 22, 29, 0.94);
+    border: 1.5px solid var(--tag-border, rgba(94, 234, 212, 0.45));
     border-radius: 0 12px 12px 12px;
     padding: 11px 14px 11px 16px;
     position: relative;
     box-shadow:
         0 4px 16px rgba(0, 0, 0, 0.45),
-        inset 0 0 12px var(--tag-inner-glow, rgba(94, 234, 212, 0.08));
+        inset 0 0 12px var(--tag-inner-glow, rgba(94, 234, 212, 0.1));
 }
 
-/* Barra vertical brillante al lado izquierdo de la burbuja */
 .chat-bubble-body::before {
     content: "";
     position: absolute;
@@ -227,16 +229,54 @@ body, html {
     width: 3px;
     border-radius: 3px;
     background: var(--tag-bg, #5eead4);
-    box-shadow: 0 0 8px var(--tag-bg, #5eead4);
+    box-shadow: 0 0 10px var(--tag-bg, #5eead4);
 }
 
 .chat-bubble-text {
-    color: #f1f5f9;
+    color: #f8fafc;
     font-size: 14.5px;
     font-weight: 500;
     line-height: 1.38;
     word-wrap: break-word;
     padding-left: 4px;
+}
+
+/* MODO HIPER-NEÓN CUANDO EL USUARIO ESCRIBE !LURK */
+.chat-bubble-wrapper.lurk-highlight .chat-tag-pill {
+    box-shadow:
+        0 0 16px var(--tag-bg),
+        0 0 30px var(--tag-bg),
+        0 0 8px #ffffff;
+}
+
+.chat-bubble-wrapper.lurk-highlight .chat-bubble-body {
+    border: 2px solid var(--tag-bg);
+    background: rgba(24, 30, 40, 0.98);
+    box-shadow:
+        0 0 18px var(--tag-bg),
+        0 0 34px var(--tag-bg),
+        inset 0 0 18px var(--tag-bg);
+    animation: lurkBubbleGlow 1.5s ease-in-out infinite alternate;
+}
+
+.chat-bubble-wrapper.lurk-highlight .chat-bubble-body::before {
+    width: 4px;
+    box-shadow: 0 0 14px var(--tag-bg), 0 0 6px #ffffff;
+}
+
+.chat-bubble-wrapper.lurk-highlight .chat-bubble-text {
+    color: #ffffff;
+    font-weight: 700;
+    text-shadow: 0 0 10px var(--tag-bg);
+}
+
+@keyframes lurkBubbleGlow {
+    0% {
+        filter: brightness(1);
+    }
+    100% {
+        filter: brightness(1.28);
+    }
 }
 
 /* Píldora centrada para eventos (Follow, Sub, Bits/Tips) */
@@ -247,7 +287,7 @@ body, html {
     gap: 8px;
     background: rgba(16, 20, 28, 0.95);
     border: 1.5px solid var(--event-color, #38bdf8);
-    box-shadow: 0 0 16px var(--event-glow, rgba(56, 189, 248, 0.35));
+    box-shadow: 0 0 16px var(--event-glow, rgba(56, 189, 248, 0.4));
     border-radius: 999px;
     padding: 7px 18px;
     font-size: 13.5px;
@@ -262,30 +302,70 @@ body, html {
 }
 
 /* =========================================================
-   RED SOCIAL INFERIOR IZQUIERDA
+   BURBUJA NEÓN FLOTANTE DE REDES SOCIALES (Abajo a la izquierda)
    ========================================================= */
-#social-badge {
+#social-bubble {
     position: absolute;
     left: 45px;
-    bottom: 48px;
+    bottom: 38px;
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 22px;
+    background: rgba(13, 17, 15, 0.92);
+    backdrop-filter: blur(8px);
+    border: 2.5px solid #76ff03;
+    border-radius: 999px;
+    box-shadow:
+        0 0 18px rgba(118, 255, 3, 0.45),
+        0 0 36px rgba(118, 255, 3, 0.18),
+        inset 0 0 14px rgba(118, 255, 3, 0.2);
+    animation: floatSocialBubble 3.6s ease-in-out infinite;
+    z-index: 25;
+}
+
+@keyframes floatSocialBubble {
+    0%, 100% { transform: translateY(0px); }
+    50%      { transform: translateY(-7px); }
+}
+
+.social-icons-group {
     display: flex;
     align-items: center;
-    gap: 12px;
-    color: #c8d6c4;
-    z-index: 20;
+    gap: 9px;
 }
 
-.ig-icon {
-    width: 34px;
-    height: 34px;
-    color: #a8c49e;
-    filter: drop-shadow(0 0 6px rgba(118, 255, 3, 0.35));
+.social-icon-chip {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(118, 255, 3, 0.12);
+    border: 1.5px solid rgba(118, 255, 3, 0.55);
+    color: #ccff90;
+    box-shadow: 0 0 10px rgba(118, 255, 3, 0.35);
 }
 
-.social-name {
+.social-icon-chip svg {
+    width: 17px;
+    height: 17px;
+}
+
+.social-divider {
+    width: 2px;
+    height: 24px;
+    background: linear-gradient(to bottom, transparent, #76ff03, transparent);
+    opacity: 0.75;
+}
+
+.social-handle {
     font-family: 'Racing Sans One', cursive;
-    font-size: 32px;
+    font-size: 27px;
     letter-spacing: 2px;
-    color: #d7e3d4;
-    text-shadow: 2px 2px 0 #000;
+    color: #ffffff;
+    text-shadow:
+        0 0 10px rgba(118, 255, 3, 0.7),
+        2px 2px 0 #000;
 }
