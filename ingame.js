@@ -59,6 +59,7 @@ const CHARACTERS = [
     }
 ];
 
+
 // =========================================================
 // ESTADO GLOBAL Y BASE DE DATOS
 // =========================================================
@@ -68,6 +69,22 @@ let userColorsMemory = {};
 
 let peekTimeout = null;
 let ttsTimeout = null;
+
+// Chat transparente debajo de la cámara (se desvanece suavemente tras 12s)
+const MAX_IG_CHAT_ITEMS = 8;
+const IG_CHAT_LIFETIME_MS = 12000;
+let igCurrentStreakEmote = null;
+let igCurrentStreakCount = 0;
+let igStreakHideTimeout = null;
+
+const IG_FALLBACK_COLORS = [
+    "#7dd3fc",
+    "#5eead4",
+    "#86efac",
+    "#f0abfc",
+    "#fda4af",
+    "#fde047"
+];
 
 // Anuncio recurrente cada 3 minutos
 let activeAnnouncementText = "";
@@ -140,7 +157,24 @@ function recibirEvento(obj) {
     const listener = obj.detail.listener;
     const event = obj.detail.event;
 
-    // 1. Recompensas de Puntos de Canal
+    if (listener === "follower-latest") {
+        agregarEventoChatIngame(event.name || "Nuevo Follower", "just followed!", "#7dd3fc", "heart");
+        return;
+    }
+    if (listener === "subscriber-latest") {
+        const meses = event.amount ? ` - ${event.amount} months!` : "!";
+        agregarEventoChatIngame(event.name || "Suscriptor", `subscribed${meses}`, "#a5b4fc", "star");
+        return;
+    }
+    if (listener === "cheer-latest") {
+        agregarEventoChatIngame(event.name || "Chatter", `cheered ${event.amount || ""} bits!`, "#fdba74", "coin");
+        return;
+    }
+    if (listener === "tip-latest") {
+        agregarEventoChatIngame(event.name || "Donador", `tipped $${event.amount || ""}!`, "#fdba74", "coin");
+        return;
+    }
+
     if (listener === "redemption-latest" || (event && event.type === "channelPointsRedemption")) {
         let user = (event && (event.name || event.displayName || event.user)) || "Chatter";
         let userId = user.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -164,48 +198,50 @@ function recibirEvento(obj) {
         return;
     }
 
-    // 2. Mensajes de Chat
     if (listener !== "message") return;
 
     let data = event.data;
     let userId = data.nick || data.displayName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
     let displayName = data.displayName;
     let text = (data.text || "").trim();
-    let lower = text.toLowerCase();
-    let color = (data.tags && data.tags.color) ? data.tags.color : "#FFFFFF";
+    if (!text) return;
 
-    userColorsMemory[userId] = color;
+    let lower = text.toLowerCase();
+    let rawColor = (data.tags && data.tags.color) ? data.tags.color : "#FFFFFF";
+
+    userColorsMemory[userId] = rawColor;
     asegurarUsuarioDB(userId, displayName);
     hallOfFame[userId].points += 5;
 
     let isModOrBroadcaster = false;
     if (data.tags && data.tags.badges) {
-        isModOrBroadcaster = data.tags.badges.includes("broadcaster") || data.tags.badges.includes("moderator");
+        isModOrBroadcaster = String(data.tags.badges).toLowerCase().includes("broadcaster") || String(data.tags.badges).toLowerCase().includes("moderator");
     }
     if (data.tags && (data.tags.mod === "1" || data.tags.mod === true)) {
         isModOrBroadcaster = true;
     }
 
-    // -----------------------------------------------------
-    // COMANDO !DEBUG (Streamer / Mods)
-    // -----------------------------------------------------
+    const esLurk = /\blurk\b/i.test(text);
+    const parsedChat = renderizarTextoConEmotesIngame(text, data);
+    actualizarEmoteStreakIngame(parsedChat.uniqueEmotes);
+    const badgeInfo = obtenerEmblemaUsuarioIngame(data);
+    const chatColor = obtenerColorChatIngame(data, displayName);
+    agregarBurbujaChatIngame(displayName, parsedChat.html, parsedChat.emoteOnly, chatColor, badgeInfo, esLurk);
+
     if (lower.startsWith("!debug") && isModOrBroadcaster) {
         let sub = lower.split(" ")[1] || "peek";
         if (sub === "peek") {
-            activarCamaraPeek(displayName, "DEBUG PEEK", color, true);
+            activarCamaraPeek(displayName, "DEBUG PEEK", rawColor, true);
         } else if (sub === "anuncio") {
             configurarAnuncioRecurrente("Este es un anuncio de prueba caminando por el stream!");
         } else if (sub === "tts") {
-            activarTTSRunner(displayName, "Hola Mixxo, probando el sistema de TTS con animacion de entrada y modo stand.", color);
+            activarTTSRunner(displayName, "Hola Mixxo, probando el sistema de TTS con animacion de entrada y modo stand.", rawColor);
         } else if (sub === "carrera") {
             iniciarDebugCarrera();
         }
         return;
     }
 
-    // -----------------------------------------------------
-    // SOUNDALERTS TTS
-    // -----------------------------------------------------
     if (userId === "soundalerts" || displayName.toLowerCase() === "soundalerts") {
         let matchUser = text.split(" ")[0] || displayName;
         let cleanId = matchUser.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -216,20 +252,14 @@ function recibirEvento(obj) {
 
     if (lower.startsWith("!tts ")) {
         let ttsMsg = text.substring(5).trim();
-        if (ttsMsg) activarTTSRunner(displayName, ttsMsg, color);
+        if (ttsMsg) activarTTSRunner(displayName, ttsMsg, rawColor);
         return;
     }
 
-    // -----------------------------------------------------
-    // LURK (Corredora fija segun el color de Twitch)
-    // -----------------------------------------------------
-    if (/\blurk\b/i.test(text)) {
-        activarCamaraPeek(displayName, "LURK", color, true);
+    if (esLurk) {
+        activarCamaraPeek(displayName, "LURK", rawColor, true);
     }
 
-    // -----------------------------------------------------
-    // ANUNCIOS (!anuncio [texto] / !anuncio off)
-    // -----------------------------------------------------
     if (lower.startsWith("!anuncio") && isModOrBroadcaster) {
         let arg = text.substring(8).trim();
         if (arg.toLowerCase() === "off" || arg.toLowerCase() === "stop" || arg.toLowerCase() === "clear") {
@@ -240,20 +270,14 @@ function recibirEvento(obj) {
         return;
     }
 
-    // -----------------------------------------------------
-    // TABLA (!top / !tabla)
-    // -----------------------------------------------------
     if (lower === "!top" || lower === "!tabla") {
         mostrarTablaTemporal();
         return;
     }
 
-    // -----------------------------------------------------
-    // CARRERAS (!carrera free / !carrera apuesta / !p)
-    // -----------------------------------------------------
     if (lower.startsWith("!carrera") && isModOrBroadcaster) {
         if (raceState !== "IDLE") return;
-        abrirLobbyCarrera(lower.includes("apuesta") ? "BET" : "FREE", 35, color);
+        abrirLobbyCarrera(lower.includes("apuesta") ? "BET" : "FREE", 35, rawColor);
         return;
     }
 
@@ -262,13 +286,10 @@ function recibirEvento(obj) {
         let partes = text.split(" ");
         let monto = parseInt(partes[1], 10);
         if (isNaN(monto) || monto <= 0) monto = 100;
-        unirseACarrera(userId, displayName, color, monto, false);
+        unirseACarrera(userId, displayName, rawColor, monto, false);
         return;
     }
 
-    // -----------------------------------------------------
-    // INTERACCION DURANTE LA CARRERA (BOOST ESPECIAL y CHAT)
-    // -----------------------------------------------------
     if (raceState === "RACING" && raceRunners[userId]) {
         let runner = raceRunners[userId];
         let now = Date.now();
@@ -285,6 +306,301 @@ function recibirEvento(obj) {
             runner.lastBoost = now;
         }
     }
+}
+
+// =========================================================
+// CHAT BURBUJA TRANSPARENTE (DESVANECIMIENTO SUAVE)
+// =========================================================
+function renderizarTextoConEmotesIngame(text, data) {
+    const emoteMap = new Map();
+
+    if (Array.isArray(data.emotes)) {
+        data.emotes.forEach(em => {
+            const name = em.name || em.code;
+            let url = "";
+            if (em.urls) {
+                url = em.urls["4"] || em.urls["2"] || em.urls["1"] || Object.values(em.urls)[0];
+            } else if (em.url) {
+                url = em.url;
+            } else if (em.id) {
+                url = `https://static-cdn.jtvnw.net/emoticons/v2/${em.id}/default/dark/3.0`;
+            }
+            if (name && url) {
+                emoteMap.set(name, url);
+            }
+        });
+    }
+
+    if (data.tags && typeof data.tags.emotes === "string" && data.tags.emotes.length > 0) {
+        const grupos = data.tags.emotes.split("/");
+        grupos.forEach(grupo => {
+            const [emoteId, posiciones] = grupo.split(":");
+            if (!emoteId || !posiciones) return;
+            const primerRango = posiciones.split(",")[0];
+            const [inicio, fin] = primerRango.split("-").map(Number);
+            if (!isNaN(inicio) && !isNaN(fin)) {
+                const code = Array.from(text).slice(inicio, fin + 1).join("");
+                if (code && !emoteMap.has(code)) {
+                    emoteMap.set(code, `https://static-cdn.jtvnw.net/emoticons/v2/${emoteId}/default/dark/3.0`);
+                }
+            }
+        });
+    }
+
+    const tokens = text.split(/(\s+)/);
+    const uniqueEmotes = new Map();
+    let hasNonEmoteText = false;
+    let emoteCount = 0;
+
+    const html = tokens.map(token => {
+        if (!token) return "";
+        if (/^\s+$/.test(token)) return token;
+
+        if (emoteMap.has(token)) {
+            const url = emoteMap.get(token);
+            emoteCount++;
+            if (!uniqueEmotes.has(token)) {
+                uniqueEmotes.set(token, { name: token, url: url });
+            }
+            return `<img class="ig-chat-emote" src="${escapeHTMLIngame(url)}" alt="${escapeHTMLIngame(token)}" title="${escapeHTMLIngame(token)}">`;
+        } else {
+            hasNonEmoteText = true;
+            return escapeHTMLIngame(token);
+        }
+    }).join("");
+
+    return {
+        html: html,
+        uniqueEmotes: Array.from(uniqueEmotes.values()),
+        emoteOnly: emoteCount > 0 && !hasNonEmoteText
+    };
+}
+
+function actualizarEmoteStreakIngame(uniqueEmotesEnMensaje) {
+    const bar = document.getElementById("ingame-streak-bar");
+    const imgEl = document.getElementById("ig-streak-img");
+    const countEl = document.getElementById("ig-streak-count");
+    if (!bar || !imgEl || !countEl) return;
+
+    if (!uniqueEmotesEnMensaje || uniqueEmotesEnMensaje.length === 0) {
+        igCurrentStreakEmote = null;
+        igCurrentStreakCount = 0;
+        bar.classList.add("hidden");
+        return;
+    }
+
+    let matched = null;
+    if (igCurrentStreakEmote) {
+        matched = uniqueEmotesEnMensaje.find(e => e.name === igCurrentStreakEmote.name);
+    }
+
+    if (matched) {
+        igCurrentStreakCount++;
+    } else {
+        igCurrentStreakEmote = uniqueEmotesEnMensaje[0];
+        igCurrentStreakCount = 1;
+    }
+
+    if (igCurrentStreakCount > 2) {
+        imgEl.src = igCurrentStreakEmote.url;
+        countEl.textContent = `x${igCurrentStreakCount}`;
+        bar.classList.remove("hidden", "pulse");
+        void bar.offsetWidth;
+        bar.classList.add("pulse");
+
+        if (igStreakHideTimeout) clearTimeout(igStreakHideTimeout);
+        igStreakHideTimeout = setTimeout(() => {
+            bar.classList.add("hidden");
+            igCurrentStreakEmote = null;
+            igCurrentStreakCount = 0;
+        }, 12000);
+    } else {
+        bar.classList.add("hidden");
+    }
+}
+
+function obtenerEmblemaUsuarioIngame(data) {
+    let badgesStr = "";
+    if (data.tags && data.tags.badges) {
+        badgesStr = String(data.tags.badges).toLowerCase();
+    }
+    if (Array.isArray(data.badges)) {
+        badgesStr += " " + data.badges.map(b => (b.type || b.name || "")).join(" ").toLowerCase();
+    }
+
+    if (badgesStr.includes("broadcaster")) {
+        return { role: "HOST", icon: getBadgeSVGIngame("crown") };
+    }
+    if (badgesStr.includes("moderator") || (data.tags && (data.tags.mod === "1" || data.tags.mod === true))) {
+        return { role: "MOD", icon: getBadgeSVGIngame("shield") };
+    }
+    if (badgesStr.includes("vip")) {
+        return { role: "VIP", icon: getBadgeSVGIngame("diamond") };
+    }
+    if (badgesStr.includes("subscriber") || (data.tags && (data.tags.subscriber === "1" || data.tags.subscriber === true))) {
+        return { role: "SUB", icon: getBadgeSVGIngame("star") };
+    }
+    return { role: "", icon: getBadgeSVGIngame("play") };
+}
+
+function getBadgeSVGIngame(type) {
+    switch (type) {
+        case "crown":
+            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 12h12l1-7-4 3-3-5-3 5-4-3 1 7zm0 1.5h12V15H2v-1.5z"/></svg>`;
+        case "shield":
+            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L2 3.5v4.2c0 3.7 2.6 7.1 6 8.3 3.4-1.2 6-4.6 6-8.3V3.5L8 1z"/></svg>`;
+        case "diamond":
+            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L2 8l6 7 6-7-6-7z"/></svg>`;
+        case "star":
+            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7-3.4-3.3 4.7-.7L8 1.2z"/></svg>`;
+        case "heart":
+            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 14s-5.5-3.6-5.5-7.6C2.5 4.2 4.2 2.5 6.2 2.5c1.1 0 1.8.6 1.8.6s.7-.6 1.8-.6c2 0 3.7 1.7 3.7 3.9C13.5 10.4 8 14 8 14z"/></svg>`;
+        case "coin":
+            return `<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="6.5"/></svg>`;
+        default:
+            return `<svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.5l7 4.5-7 4.5v-9z"/></svg>`;
+    }
+}
+
+function obtenerColorChatIngame(data, username) {
+    if (data.tags && data.tags.color && /^#[0-9A-F]{6}$/i.test(data.tags.color)) {
+        return aclararColorTwitchIngame(data.tags.color);
+    }
+    let hash = 0;
+    for (let i = 0; i < username.length; i++) {
+        hash = username.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return IG_FALLBACK_COLORS[Math.abs(hash) % IG_FALLBACK_COLORS.length];
+}
+
+function aclararColorTwitchIngame(hex) {
+    const clean = hex.replace("#", "");
+    let r = parseInt(clean.substring(0, 2), 16) / 255;
+    let g = parseInt(clean.substring(2, 4), 16) / 255;
+    let b = parseInt(clean.substring(4, 6), 16) / 255;
+
+    let max = Math.max(r, g, b);
+    let min = Math.min(r, g, b);
+    let h = 0;
+    let s = 0;
+    let l = (max + min) / 2;
+
+    if (max !== min) {
+        let d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+            case g: h = (b - r) / d + 2; break;
+            case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+    }
+
+    let hueDeg = Math.round(h * 360);
+    let satPct = Math.max(78, Math.round(s * 100));
+    let lightPct = Math.max(72, Math.round(l * 100));
+
+    return `hsl(${hueDeg}, ${satPct}%, ${lightPct}%)`;
+}
+
+function agregarBurbujaChatIngame(username, renderedHtml, emoteOnly, color, badgeInfo, esLurk = false) {
+    const container = document.getElementById("ingame-chat-messages");
+    if (!container) return;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = esLurk ? "ig-chat-wrapper lurk-party" : "ig-chat-wrapper";
+    wrapper.style.setProperty("--tag-bg", color);
+
+    const tagPill = document.createElement("div");
+    tagPill.className = "ig-chat-tag";
+
+    const iconSpan = document.createElement("span");
+    iconSpan.className = "ig-badge-icon";
+    iconSpan.innerHTML = badgeInfo.icon;
+    tagPill.appendChild(iconSpan);
+
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = username;
+    tagPill.appendChild(nameSpan);
+
+    if (badgeInfo.role) {
+        const roleSpan = document.createElement("span");
+        roleSpan.className = "ig-badge-role";
+        roleSpan.textContent = badgeInfo.role;
+        tagPill.appendChild(roleSpan);
+    }
+
+    const body = document.createElement("div");
+    body.className = "ig-chat-body";
+
+    const textEl = document.createElement("div");
+    textEl.className = emoteOnly ? "ig-chat-text emote-only" : "ig-chat-text";
+    textEl.innerHTML = renderedHtml;
+
+    body.appendChild(textEl);
+    wrapper.appendChild(tagPill);
+    wrapper.appendChild(body);
+    container.appendChild(wrapper);
+
+    programarDesaparicionBurbuja(wrapper);
+    limpiarExcesoChatIngame(container);
+}
+
+function agregarEventoChatIngame(username, actionText, color, iconType) {
+    const container = document.getElementById("ingame-chat-messages");
+    if (!container) return;
+
+    const pill = document.createElement("div");
+    pill.className = "ig-chat-event-pill";
+    pill.style.setProperty("--event-color", color);
+
+    const iconSpan = document.createElement("span");
+    iconSpan.className = "ig-badge-icon";
+    iconSpan.style.color = color;
+    iconSpan.innerHTML = getBadgeSVGIngame(iconType);
+
+    const textSpan = document.createElement("span");
+    textSpan.innerHTML = `<span class="ig-chat-event-user">${escapeHTMLIngame(username)}</span> ${escapeHTMLIngame(actionText)}`;
+
+    pill.appendChild(iconSpan);
+    pill.appendChild(textSpan);
+    container.appendChild(pill);
+
+    programarDesaparicionBurbuja(pill);
+    limpiarExcesoChatIngame(container);
+}
+
+function desvanecerYRemoverBurbuja(el) {
+    if (!el || !el.parentNode || el.dataset.fading === "1") return;
+    el.dataset.fading = "1";
+    // Forzamos reflow para que la transición de opacidad se ejecute limpia
+    void el.offsetWidth;
+    el.classList.add("fading-out");
+    setTimeout(() => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+    }, 880);
+}
+
+function programarDesaparicionBurbuja(el) {
+    setTimeout(() => {
+        desvanecerYRemoverBurbuja(el);
+    }, IG_CHAT_LIFETIME_MS);
+}
+
+function limpiarExcesoChatIngame(container) {
+    const activos = Array.from(container.children).filter(el => el.dataset.fading !== "1");
+    while (activos.length > MAX_IG_CHAT_ITEMS) {
+        const masAntiguo = activos.shift();
+        desvanecerYRemoverBurbuja(masAntiguo);
+    }
+}
+
+function escapeHTMLIngame(str) {
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
 }
 
 // =========================================================
