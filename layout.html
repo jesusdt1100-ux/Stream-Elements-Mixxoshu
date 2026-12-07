@@ -38,8 +38,15 @@
     <!-- 2. MARCO DE CÁMARA (16:9) -->
     <div id="camera-frame" class="neon-frame"></div>
 
-    <!-- 3. PANEL DE CHAT INTEGRADO CON EL MISMO MARCO NEÓN -->
+    <!-- 3. PANEL DE CHAT INTEGRADO CON EMOTE STREAK SUPERIOR -->
     <div id="chat-frame" class="neon-frame">
+        <!-- Barra superior de Emote Streak (visible solo cuando streak > 2) -->
+        <div id="emote-streak-bar" class="hidden">
+            <img id="streak-emote-img" src="" alt="Emote Streak">
+            <span class="streak-label">STREAK</span>
+            <span id="streak-count">x3</span>
+        </div>
+
         <div id="chat-viewport">
             <div id="chat-messages"></div>
         </div>
