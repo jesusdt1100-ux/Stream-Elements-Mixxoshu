@@ -9,14 +9,14 @@ const LURK_CLASSES = [
     "lurk-gold"
 ];
 
-// Paletas predeterminadas si el usuario no tiene color configurado en Twitch
+// Paletas claras y vibrantes si el usuario no tiene color configurado en Twitch
 const FALLBACK_COLORS = [
-    "#7dd3fc", // Celeste
-    "#5eead4", // Turquesa
-    "#6ee7b7", // Verde menta
-    "#f0abfc", // Rosa pastel
-    "#fda4af", // Coral suave
-    "#fde047"  // Amarillo suave
+    "#7dd3fc", // Celeste claro
+    "#5eead4", // Turquesa brillante
+    "#86efac", // Verde menta claro
+    "#f0abfc", // Lila pastel
+    "#fda4af", // Coral claro
+    "#fde047"  // Amarillo brillante
 ];
 
 function iniciarOverlay(obj) {
@@ -30,23 +30,23 @@ function recibirEvento(obj) {
 
     // 1. Alertas de Eventos (Follow, Sub, Cheers/Bits, Tips) -> Píldora centrada
     if (listener === "follower-latest") {
-        agregarEventoPill(event.name || "Nuevo Follower", "just followed!", "#38bdf8", "heart");
+        agregarEventoPill(event.name || "Nuevo Follower", "just followed!", "#7dd3fc", "heart");
         return;
     }
 
     if (listener === "subscriber-latest") {
         const meses = event.amount ? ` - ${event.amount} months!` : "!";
-        agregarEventoPill(event.name || "Suscriptor", `subscribed${meses}`, "#818cf8", "star");
+        agregarEventoPill(event.name || "Suscriptor", `subscribed${meses}`, "#a5b4fc", "star");
         return;
     }
 
     if (listener === "cheer-latest") {
-        agregarEventoPill(event.name || "Chatter", `cheered ${event.amount || ""} bits!`, "#fb923c", "coin");
+        agregarEventoPill(event.name || "Chatter", `cheered ${event.amount || ""} bits!`, "#fdba74", "coin");
         return;
     }
 
     if (listener === "tip-latest") {
-        agregarEventoPill(event.name || "Donador", `tipped $${event.amount || ""}!`, "#fb923c", "coin");
+        agregarEventoPill(event.name || "Donador", `tipped $${event.amount || ""}!`, "#fdba74", "coin");
         return;
     }
 
@@ -58,15 +58,16 @@ function recibirEvento(obj) {
     const text = (data.text || "").trim();
     if (!text) return;
 
-    // Detectar !lurk o lurk para cambiar la tonalidad de los zigzags del fondo
-    if (/\blurk\b/i.test(text)) {
+    // Detectar !lurk o lurk para cambiar zigzags e iluminar extra esa burbuja
+    const esLurk = /\blurk\b/i.test(text);
+    if (esLurk) {
         cambiarTonalidadZigzags();
     }
 
     const badgeInfo = obtenerEmblemaUsuario(data);
     const userColor = obtenerColorUsuario(data, displayName);
 
-    agregarBurbujaChat(displayName, text, userColor, badgeInfo);
+    agregarBurbujaChat(displayName, text, userColor, badgeInfo, esLurk);
 }
 
 // =========================================================
@@ -136,7 +137,7 @@ function getBadgeSVG(type) {
 
 function obtenerColorUsuario(data, username) {
     if (data.tags && data.tags.color && /^#[0-9A-F]{6}$/i.test(data.tags.color)) {
-        return aclaraColorSiEsMuyOscuro(data.tags.color);
+        return aclararColorTwitch(data.tags.color);
     }
     let hash = 0;
     for (let i = 0; i < username.length; i++) {
@@ -145,35 +146,51 @@ function obtenerColorUsuario(data, username) {
     return FALLBACK_COLORS[Math.abs(hash) % FALLBACK_COLORS.length];
 }
 
-// Asegura que la etiqueta siempre sea legible con texto oscuro encima
-function aclaraColorSiEsMuyOscuro(hex) {
+// Convierte HEX a HSL y eleva la luminosidad para que ningún color de Twitch se vea oscuro
+function aclararColorTwitch(hex) {
     const clean = hex.replace("#", "");
-    let r = parseInt(clean.substring(0, 2), 16);
-    let g = parseInt(clean.substring(2, 4), 16);
-    let b = parseInt(clean.substring(4, 6), 16);
-    const luminancia = (0.299 * r + 0.587 * g + 0.114 * b);
-    if (luminancia < 115) {
-        r = Math.min(255, r + 95);
-        g = Math.min(255, g + 95);
-        b = Math.min(255, b + 95);
-        return `rgb(${r}, ${g}, ${b})`;
+    let r = parseInt(clean.substring(0, 2), 16) / 255;
+    let g = parseInt(clean.substring(2, 4), 16) / 255;
+    let b = parseInt(clean.substring(4, 6), 16) / 255;
+
+    let max = Math.max(r, g, b);
+    let min = Math.min(r, g, b);
+    let h = 0;
+    let s = 0;
+    let l = (max + min) / 2;
+
+    if (max !== min) {
+        let d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+            case g: h = (b - r) / d + 2; break;
+            case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
     }
-    return hex;
+
+    let hueDeg = Math.round(h * 360);
+    // Garantiza saturación vibrante y luminosidad alta (mínimo 72%)
+    let satPct = Math.max(78, Math.round(s * 100));
+    let lightPct = Math.max(72, Math.round(l * 100));
+
+    return `hsl(${hueDeg}, ${satPct}%, ${lightPct}%)`;
 }
 
 // =========================================================
 // RENDERIZADO DE BURBUJAS Y EVENTOS EN EL CHAT
 // =========================================================
-function agregarBurbujaChat(username, text, color, badgeInfo) {
+function agregarBurbujaChat(username, text, color, badgeInfo, esLurk = false) {
     const container = document.getElementById("chat-messages");
     if (!container) return;
 
     const wrapper = document.createElement("div");
-    wrapper.className = "chat-bubble-wrapper";
+    wrapper.className = esLurk ? "chat-bubble-wrapper lurk-highlight" : "chat-bubble-wrapper";
     wrapper.style.setProperty("--tag-bg", color);
     wrapper.style.setProperty("--tag-border", color);
     wrapper.style.setProperty("--tag-glow", color);
-    wrapper.style.setProperty("--tag-inner-glow", "rgba(255, 255, 255, 0.04)");
+    wrapper.style.setProperty("--tag-inner-glow", "rgba(255, 255, 255, 0.05)");
 
     const tagPill = document.createElement("div");
     tagPill.className = "chat-tag-pill";
