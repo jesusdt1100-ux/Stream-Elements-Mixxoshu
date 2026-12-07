@@ -1,40 +1,49 @@
 <div id="layout-scene">
 
-    <!-- FONDO OSCURO CON RECORTES TRANSPARENTES PARA GAMEPLAY Y CÁMARA -->
+    <!-- FONDO OSCURO CON ZIGZAGS REDONDEADOS Y RECORTES TRANSPARENTES -->
     <svg id="bg-cutout" viewBox="0 0 1920 1080" preserveAspectRatio="none">
         <defs>
+            <!-- Máscara para mantener transparentes el Gameplay y la Cámara -->
             <mask id="overlay-mask">
-                <!-- Todo blanco = visible (fondo oscuro) -->
                 <rect x="0" y="0" width="1920" height="1080" fill="white" />
-                <!-- Recorte transparente: GAMEPLAY (1340x754 - 16:9) -->
+                <!-- Recorte Gameplay (1340x754 - 16:9) -->
                 <rect x="45" y="145" width="1340" height="754" rx="14" ry="14" fill="black" />
-                <!-- Recorte transparente: CÁMARA (450x253 - 16:9) -->
+                <!-- Recorte Cámara (450x253 - 16:9) -->
                 <rect x="1430" y="35" width="450" height="253" rx="14" ry="14" fill="black" />
             </mask>
+
+            <!-- Patrón de Zigzags con puntas redondeadas -->
+            <pattern id="zigzag-pattern" width="120" height="68" patternUnits="userSpaceOnUse">
+                <path d="M -30 51 L 0 17 L 30 51 L 60 17 L 90 51 L 120 17 L 150 51"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round" />
+            </pattern>
         </defs>
-        <rect x="0" y="0" width="1920" height="1080" fill="#0d0f0d" mask="url(#overlay-mask)" />
+
+        <!-- Base oscura + Capa de zigzags animados dentro de la máscara -->
+        <g mask="url(#overlay-mask)">
+            <rect x="0" y="0" width="1920" height="1080" fill="#0b0e0c" />
+            <g id="zigzag-layer" class="zigzag-normal">
+                <rect x="-100" y="-200" width="2120" height="1480" fill="url(#zigzag-pattern)" />
+            </g>
+        </g>
     </svg>
 
-    <!-- 1. MARCO DE GAMEPLAY (16:9) -->
-    <div id="gameplay-frame" class="neon-frame">
-        <!-- Destellos decorativos en esquinas opuestas -->
-        <svg class="sparkle sparkle-tr" viewBox="0 0 64 64">
-            <path d="M32 2 C34 22 42 30 62 32 C42 34 34 42 32 62 C30 42 22 34 2 32 C22 30 30 22 32 2 Z" />
-        </svg>
-        <svg class="sparkle sparkle-bl" viewBox="0 0 64 64">
-            <path d="M32 2 C34 22 42 30 62 32 C42 34 34 42 32 62 C30 42 22 34 2 32 C22 30 30 22 32 2 Z" />
-        </svg>
-    </div>
+    <!-- 1. MARCO DE GAMEPLAY (16:9, sin estrellas) -->
+    <div id="gameplay-frame" class="neon-frame"></div>
 
     <!-- 2. MARCO DE CÁMARA (16:9) -->
     <div id="camera-frame" class="neon-frame"></div>
 
-    <!-- 3. PANEL DE CHAT INTEGRADO -->
+    <!-- 3. PANEL DE CHAT INTEGRADO (Estilo burbuja con etiquetas de emblema) -->
     <div id="chat-frame" class="neon-frame">
         <div id="chat-messages"></div>
     </div>
 
-    <!-- 4. REDES SOCIALES (Abajo a la izquierda) -->
+    <!-- 4. RED SOCIAL INFERIOR IZQUIERDA -->
     <div id="social-badge">
         <svg class="ig-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
