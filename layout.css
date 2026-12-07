@@ -225,7 +225,7 @@ body, html {
 }
 
 /* =========================================================
-   VIEWPORT Y BURBUJAS DE CHAT (FORMATO LIMPIO + MODO PARTY)
+   VIEWPORT Y BURBUJAS DE CHAT (TOQUE NEÓN SUAVE + MODO PARTY)
    ========================================================= */
 #chat-viewport {
     position: relative;
@@ -237,7 +237,7 @@ body, html {
     flex-direction: column;
     justify-content: flex-end;
     box-sizing: border-box;
-    padding: 18px 18px;
+    padding: 18px 20px;
 }
 
 #chat-messages {
@@ -270,6 +270,7 @@ body, html {
     font-size: 13px;
     padding: 4px 12px 4px 9px;
     border-radius: 8px 8px 8px 0;
+    box-shadow: 0 0 8px color-mix(in srgb, var(--tag-bg, #5eead4) 55%, transparent);
     position: relative;
     z-index: 2;
     margin-bottom: -1px;
@@ -295,15 +296,19 @@ body, html {
     letter-spacing: 0.4px;
 }
 
+/* Burbuja normal con un toque neón contenido (sin recortarse) */
 .chat-bubble-body {
     width: 100%;
     box-sizing: border-box;
     background: rgba(18, 22, 29, 0.94);
-    border: 1.5px solid var(--tag-border, rgba(94, 234, 212, 0.55));
+    border: 1.5px solid color-mix(in srgb, var(--tag-bg, #5eead4) 75%, transparent);
     border-radius: 0 12px 12px 12px;
     padding: 10px 14px 10px 16px;
     position: relative;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    box-shadow:
+        0 3px 10px rgba(0, 0, 0, 0.45),
+        0 0 9px color-mix(in srgb, var(--tag-bg, #5eead4) 32%, transparent),
+        inset 0 0 8px color-mix(in srgb, var(--tag-bg, #5eead4) 14%, transparent);
 }
 
 .chat-bubble-body::before {
@@ -315,6 +320,7 @@ body, html {
     width: 3px;
     border-radius: 3px;
     background: var(--tag-bg, #5eead4);
+    box-shadow: 0 0 6px var(--tag-bg, #5eead4);
 }
 
 .chat-bubble-text {
@@ -335,13 +341,12 @@ body, html {
     display: inline-block;
 }
 
-/* Cuando el mensaje es solo emotes, se ven un poco más grandes */
 .chat-bubble-text.emote-only .chat-emote {
     height: 36px;
     margin: 0 3px;
 }
 
-/* MODO PARTY EXCLUSIVO PARA !LURK (Mantiene formato normal de burbuja) */
+/* MODO PARTY PARA !LURK (Mismo neón suave de la burbuja normal + ciclo party) */
 .chat-bubble-wrapper.lurk-party {
     animation:
         bubblePopIn 0.26s cubic-bezier(0.18, 0.89, 0.32, 1.25) forwards,
@@ -372,7 +377,9 @@ body, html {
     font-size: 13.5px;
     font-weight: 600;
     color: #f8fafc;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.45),
+        0 0 9px color-mix(in srgb, var(--event-color, #38bdf8) 38%, transparent);
     animation: bubblePopIn 0.26s cubic-bezier(0.18, 0.89, 0.32, 1.25) forwards;
 }
 
