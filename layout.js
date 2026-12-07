@@ -1,4 +1,4 @@
-const MAX_CHAT_ITEMS = 10;
+const MAX_CHAT_ITEMS = 9;
 let lurkHueTimeout = null;
 let lurkPaletteIndex = 0;
 
@@ -9,14 +9,13 @@ const LURK_CLASSES = [
     "lurk-gold"
 ];
 
-// Paletas claras y vibrantes si el usuario no tiene color configurado en Twitch
 const FALLBACK_COLORS = [
-    "#7dd3fc", // Celeste claro
-    "#5eead4", // Turquesa brillante
-    "#86efac", // Verde menta claro
-    "#f0abfc", // Lila pastel
-    "#fda4af", // Coral claro
-    "#fde047"  // Amarillo brillante
+    "#7dd3fc",
+    "#5eead4",
+    "#86efac",
+    "#f0abfc",
+    "#fda4af",
+    "#fde047"
 ];
 
 function iniciarOverlay(obj) {
@@ -28,7 +27,6 @@ function recibirEvento(obj) {
     const listener = obj.detail.listener;
     const event = obj.detail.event;
 
-    // 1. Alertas de Eventos (Follow, Sub, Cheers/Bits, Tips) -> Píldora centrada
     if (listener === "follower-latest") {
         agregarEventoPill(event.name || "Nuevo Follower", "just followed!", "#7dd3fc", "heart");
         return;
@@ -50,7 +48,6 @@ function recibirEvento(obj) {
         return;
     }
 
-    // 2. Mensajes de Chat
     if (listener !== "message") return;
 
     const data = event.data;
@@ -58,7 +55,6 @@ function recibirEvento(obj) {
     const text = (data.text || "").trim();
     if (!text) return;
 
-    // Detectar !lurk o lurk para cambiar zigzags e iluminar extra esa burbuja
     const esLurk = /\blurk\b/i.test(text);
     if (esLurk) {
         cambiarTonalidadZigzags();
@@ -70,9 +66,6 @@ function recibirEvento(obj) {
     agregarBurbujaChat(displayName, text, userColor, badgeInfo, esLurk);
 }
 
-// =========================================================
-// CAMBIO DE TONALIDAD EN ZIGZAGS AL DETECTAR !LURK
-// =========================================================
 function cambiarTonalidadZigzags() {
     const zigzagLayer = document.getElementById("zigzag-layer");
     if (!zigzagLayer) return;
@@ -89,9 +82,6 @@ function cambiarTonalidadZigzags() {
     }, 12000);
 }
 
-// =========================================================
-// DETECCIÓN DE EMBLEMAS Y ETIQUETAS PERSONALIZADAS
-// =========================================================
 function obtenerEmblemaUsuario(data) {
     let badgesStr = "";
     if (data.tags && data.tags.badges) {
@@ -146,7 +136,6 @@ function obtenerColorUsuario(data, username) {
     return FALLBACK_COLORS[Math.abs(hash) % FALLBACK_COLORS.length];
 }
 
-// Convierte HEX a HSL y eleva la luminosidad para que ningún color de Twitch se vea oscuro
 function aclararColorTwitch(hex) {
     const clean = hex.replace("#", "");
     let r = parseInt(clean.substring(0, 2), 16) / 255;
@@ -171,16 +160,12 @@ function aclararColorTwitch(hex) {
     }
 
     let hueDeg = Math.round(h * 360);
-    // Garantiza saturación vibrante y luminosidad alta (mínimo 72%)
     let satPct = Math.max(78, Math.round(s * 100));
     let lightPct = Math.max(72, Math.round(l * 100));
 
     return `hsl(${hueDeg}, ${satPct}%, ${lightPct}%)`;
 }
 
-// =========================================================
-// RENDERIZADO DE BURBUJAS Y EVENTOS EN EL CHAT
-// =========================================================
 function agregarBurbujaChat(username, text, color, badgeInfo, esLurk = false) {
     const container = document.getElementById("chat-messages");
     if (!container) return;
