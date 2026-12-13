@@ -1,15 +1,12 @@
-// =========================================================
-// DICCIONARIO COMPLETO DE CORREDORAS (512px y 64px)
-// =========================================================
 const CHARACTERS = [
     {
         name: "Grass Wonder",
-        pose: "https://i.imgur.com/7JToqBj.gif",     /* COMPLETAR 512px Pose */
-        stand: "https://i.imgur.com/YUvWQkI.gif",    /* COMPLETAR 512px Stand */
-        walkR: "https://i.imgur.com/gpy0jqE.gif",    /* COMPLETAR 512px Walk_R */
-        walkL: "https://i.imgur.com/8St2aH6.gif",    /* COMPLETAR 512px Walk_L */
-        runSlow: "https://i.imgur.com/lhLRvI1.gif",  /* COMPLETAR 64px Run_Slow */
-        runFast: "https://i.imgur.com/Zw0MyPf.gif",  /* COMPLETAR 64px Run_Fast */
+        pose: "https://i.imgur.com/7JToqBj.gif",
+        stand: "https://i.imgur.com/YUvWQkI.gif",
+        walkR: "https://i.imgur.com/gpy0jqE.gif",
+        walkL: "https://i.imgur.com/8St2aH6.gif",
+        runSlow: "https://i.imgur.com/lhLRvI1.gif",
+        runFast: "https://i.imgur.com/Zw0MyPf.gif",
         celebrate: "https://i.imgur.com/bjadp5J.gif",
         happy: "https://i.imgur.com/NE6Ho06.gif"
     },
@@ -59,10 +56,6 @@ const CHARACTERS = [
     }
 ];
 
-
-// =========================================================
-// ESTADO GLOBAL Y BASE DE DATOS
-// =========================================================
 let hallOfFame = {};
 let lastRaceRanking = [];
 let userColorsMemory = {};
@@ -70,7 +63,23 @@ let userColorsMemory = {};
 let peekTimeout = null;
 let ttsTimeout = null;
 
-// Chat transparente debajo de la cámara (se desvanece suavemente tras 12s)
+const DVD_DURATION_MS = 30000;
+const DVD_WIDTH = 168;
+const DVD_HEIGHT = 76;
+const DVD_COLORS = [
+    "#76ff03",
+    "#00e5ff",
+    "#ff4081",
+    "#ffea00",
+    "#b388ff",
+    "#ff6e40",
+    "#69f0ae",
+    "#40c4ff"
+];
+let dvdBouncers = [];
+let dvdAnimationId = null;
+let dvdLastFrameTime = 0;
+
 const MAX_IG_CHAT_ITEMS = 8;
 const IG_CHAT_LIFETIME_MS = 12000;
 let igCurrentStreakEmote = null;
@@ -86,12 +95,10 @@ const IG_FALLBACK_COLORS = [
     "#fde047"
 ];
 
-// Anuncio recurrente cada 3 minutos
 let activeAnnouncementText = "";
 let announcementInterval = null;
 const ANNOUNCEMENT_REPEAT_MS = 180000;
 
-// Estados de carrera: IDLE | LOBBY | WALKING_TO_START | COUNTDOWN | RACING | FINISHING
 let raceState = "IDLE";
 let raceMode = "FREE";
 let racePot = 0;
@@ -105,9 +112,6 @@ const SPECIAL_BOOST_DURATION = 4000;
 const GOAL_DISTANCE = 2400;
 const START_LINE_X = 210;
 
-// =========================================================
-// INICIALIZACIÓN
-// =========================================================
 function iniciarOverlay(obj) {
     cargarDatosNube();
     setInterval(updateIngameRace, 100);
@@ -149,9 +153,6 @@ function getCharacterByColor(hexColor) {
     return CHARACTERS[num % CHARACTERS.length];
 }
 
-// =========================================================
-// RECEPCIÓN DE EVENTOS
-// =========================================================
 function recibirEvento(obj) {
     if (!obj || !obj.detail) return;
     const listener = obj.detail.listener;
@@ -185,6 +186,10 @@ function recibirEvento(obj) {
         asegurarUsuarioDB(userId, user);
         hallOfFame[userId].points += 250;
         guardarDatosNube();
+
+        if (/\bdvd\b/i.test(rewardTitle)) {
+            spawnearLogoDVD();
+        }
 
         activarCamaraPeek(user, "CANJE: " + rewardTitle.substring(0, 12), color, true);
 
@@ -238,6 +243,8 @@ function recibirEvento(obj) {
             activarTTSRunner(displayName, "Hola Mixxo, probando el sistema de TTS con animacion de entrada y modo stand.", rawColor);
         } else if (sub === "carrera") {
             iniciarDebugCarrera();
+        } else if (sub === "dvd") {
+            spawnearLogoDVD();
         }
         return;
     }
@@ -308,9 +315,136 @@ function recibirEvento(obj) {
     }
 }
 
-// =========================================================
-// CHAT BURBUJA TRANSPARENTE (DESVANECIMIENTO SUAVE)
-// =========================================================
+function getDVDLogoSVG() {
+    return `
+        <svg viewBox="0 0 210 95" xmlns="http://www.w3.org/2000/svg">
+            <path d="M20 12h36c19 0 31 11 27 26-4 15-20 26-39 26H8l12-52zm24 13l-6 26h11c11 0 19-6 21-13 2-7-4-13-15-13H44z"/>
+            <path d="M90 12h17l7 33 21-33h18l-36 52h-16L90 12z"/>
+            <path d="M150 12h36c19 0 31 11 27 26-4 15-20 26-39 26h-36l12-52zm24 13l-6 26h11c11 0 19-6 21-13 2-7-4-13-15-13h-11z"/>
+            <ellipse cx="105" cy="79" rx="95" ry="11"/>
+            <ellipse cx="105" cy="79" rx="26" ry="3.8" fill="#0b0e0c"/>
+        </svg>
+    `;
+}
+
+function spawnearLogoDVD() {
+    const stage = document.getElementById("dvd-stage");
+    if (!stage) return;
+
+    const el = document.createElement("div");
+    el.className = "dvd-bouncer";
+    el.innerHTML = getDVDLogoSVG();
+
+    const colorIdx = Math.floor(Math.random() * DVD_COLORS.length);
+    el.style.setProperty("--dvd-color", DVD_COLORS[colorIdx]);
+
+    const maxX = 1920 - DVD_WIDTH;
+    const maxY = 1080 - DVD_HEIGHT;
+    const startX = Math.floor(Math.random() * Math.max(1, maxX));
+    const startY = Math.floor(Math.random() * Math.max(1, maxY));
+
+    const speed = 260 + Math.random() * 60;
+    const dirX = Math.random() < 0.5 ? 1 : -1;
+    const dirY = Math.random() < 0.5 ? 1 : -1;
+
+    el.style.transform = `translate3d(${startX}px, ${startY}px, 0)`;
+    stage.appendChild(el);
+
+    requestAnimationFrame(() => {
+        el.classList.add("visible");
+    });
+
+    const item = {
+        el: el,
+        x: startX,
+        y: startY,
+        vx: dirX * speed,
+        vy: dirY * speed,
+        colorIdx: colorIdx,
+        expiresAt: Date.now() + DVD_DURATION_MS,
+        fading: false
+    };
+
+    dvdBouncers.push(item);
+
+    if (!dvdAnimationId) {
+        dvdLastFrameTime = performance.now();
+        dvdAnimationId = requestAnimationFrame(actualizarLogosDVD);
+    }
+}
+
+function cambiarColorDVD(item) {
+    item.colorIdx = (item.colorIdx + 1 + Math.floor(Math.random() * (DVD_COLORS.length - 1))) % DVD_COLORS.length;
+    item.el.style.setProperty("--dvd-color", DVD_COLORS[item.colorIdx]);
+}
+
+function actualizarLogosDVD(nowPerf) {
+    const dt = Math.min(0.05, (nowPerf - dvdLastFrameTime) / 1000);
+    dvdLastFrameTime = nowPerf;
+    const now = Date.now();
+
+    const maxX = 1920 - DVD_WIDTH;
+    const maxY = 1080 - DVD_HEIGHT;
+
+    for (let i = dvdBouncers.length - 1; i >= 0; i--) {
+        const item = dvdBouncers[i];
+
+        if (!item.fading && now >= item.expiresAt - 850) {
+            item.fading = true;
+            item.el.classList.remove("visible");
+            item.el.classList.add("fading-out");
+        }
+
+        if (now >= item.expiresAt) {
+            if (item.el.parentNode) item.el.parentNode.removeChild(item.el);
+            dvdBouncers.splice(i, 1);
+            continue;
+        }
+
+        item.x += item.vx * dt;
+        item.y += item.vy * dt;
+
+        let hitX = false;
+        let hitY = false;
+
+        if (item.x <= 0) {
+            item.x = 0;
+            item.vx = Math.abs(item.vx);
+            hitX = true;
+        } else if (item.x >= maxX) {
+            item.x = maxX;
+            item.vx = -Math.abs(item.vx);
+            hitX = true;
+        }
+
+        if (item.y <= 0) {
+            item.y = 0;
+            item.vy = Math.abs(item.vy);
+            hitY = true;
+        } else if (item.y >= maxY) {
+            item.y = maxY;
+            item.vy = -Math.abs(item.vy);
+            hitY = true;
+        }
+
+        if (hitX || hitY) {
+            cambiarColorDVD(item);
+            if (hitX && hitY) {
+                item.el.classList.add("corner-hit");
+                setTimeout(() => item.el.classList.remove("corner-hit"), 900);
+            }
+        }
+
+        item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px, 0)`;
+    }
+
+    if (dvdBouncers.length > 0) {
+        dvdAnimationId = requestAnimationFrame(actualizarLogosDVD);
+    } else {
+        dvdAnimationId = null;
+    }
+}
+
 function renderizarTextoConEmotesIngame(text, data) {
     const emoteMap = new Map();
 
@@ -573,7 +707,6 @@ function agregarEventoChatIngame(username, actionText, color, iconType) {
 function desvanecerYRemoverBurbuja(el) {
     if (!el || !el.parentNode || el.dataset.fading === "1") return;
     el.dataset.fading = "1";
-    // Forzamos reflow para que la transición de opacidad se ejecute limpia
     void el.offsetWidth;
     el.classList.add("fading-out");
     setTimeout(() => {
@@ -603,9 +736,6 @@ function escapeHTMLIngame(str) {
         .replace(/"/g, "&quot;");
 }
 
-// =========================================================
-// 1. MARCO DE CÁMARA PEEK (Modo Happy - Fija por color)
-// =========================================================
 function activarCamaraPeek(username, badgeText, userColor, useColorFixed = true) {
     const actor = document.getElementById("cam-peek-actor");
     const img = document.getElementById("peek-img");
@@ -631,9 +761,6 @@ function activarCamaraPeek(username, badgeText, userColor, useColorFixed = true)
     }, 150);
 }
 
-// =========================================================
-// 2. ANUNCIOS CAMINANDO (Se repite cada 3 minutos, en MAYUSCULAS)
-// =========================================================
 function configurarAnuncioRecurrente(mensaje) {
     activeAnnouncementText = mensaje.toUpperCase();
     if (announcementInterval) clearInterval(announcementInterval);
@@ -678,9 +805,6 @@ function lanzarAnuncio(mensaje) {
     }, 12500);
 }
 
-// =========================================================
-// 3. SOUNDALERTS TTS (Walk_L -> Stand -> Walk_R)
-// =========================================================
 function activarTTSRunner(username, mensaje, colorStr) {
     const actor = document.getElementById("tts-actor");
     const img = document.getElementById("tts-img");
@@ -720,9 +844,6 @@ function activarTTSRunner(username, mensaje, colorStr) {
     }, 150);
 }
 
-// =========================================================
-// 4. CARRERA: LOBBY -> CAMINATA -> 3,2,1 -> CARRERA + BOOST
-// =========================================================
 function abrirLobbyCarrera(modo, segundosLobby = 35, triggerColor = "#76ff03") {
     raceState = "LOBBY";
     raceMode = modo;
@@ -1099,9 +1220,6 @@ function actualizarRelojCarrera() {
     document.getElementById("race-timer").innerText = `${min}:${sec}`;
 }
 
-// =========================================================
-// FUNCIÓN AUXILIAR DE PRUEBA (!debug carrera)
-// =========================================================
 function iniciarDebugCarrera() {
     if (raceState !== "IDLE") cerrarCarreraIngame();
     abrirLobbyCarrera("FREE", 6, "#76ff03");
@@ -1122,9 +1240,6 @@ function iniciarDebugCarrera() {
     });
 }
 
-// =========================================================
-// 5. TABLAS DE CLASIFICACIÓN (General + Top de la Carrera)
-// =========================================================
 function actualizarTablaUI() {
     const list = document.getElementById("lb-list");
     if (!list) return;
