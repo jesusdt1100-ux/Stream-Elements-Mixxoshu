@@ -1,6 +1,7 @@
 <div id="ingame-scene">
 
-    <!-- 1. TABLAS DE CLASIFICACIÓN (General + Top de la Carrera) -->
+    <div id="dvd-stage"></div>
+
     <div id="rankings-container">
         <div id="leaderboard-panel" class="ranking-box hidden">
             <div class="lb-header">RANKING GENERAL</div>
@@ -13,10 +14,8 @@
         </div>
     </div>
 
-    <!-- 2. SISTEMA DE ANUNCIOS (!anuncio) -->
     <div id="announcement-track"></div>
 
-    <!-- 3. MARCO DE CÁMARA (Esquina Derecha - 16:9) + ZONA PEEK CON WEBKIT MASK -->
     <div id="camera-wrapper">
         <div id="cam-peek-mask">
             <div id="cam-peek-actor">
@@ -31,7 +30,6 @@
         </div>
     </div>
 
-    <!-- 3.5 CHAT BURBUJA TRANSPARENTE DEBAJO DE LA CÁMARA (De abajo hacia arriba + auto-desvanecimiento) -->
     <div id="ingame-chat-wrapper">
         <div id="ingame-streak-bar" class="hidden">
             <img id="ig-streak-img" src="" alt="Emote Streak">
@@ -42,7 +40,6 @@
         <div id="ingame-chat-messages"></div>
     </div>
 
-    <!-- 4. ESCENARIO SOUNDALERTS / TTS (Abajo a la Derecha) -->
     <div id="tts-stage">
         <div id="tts-actor">
             <div class="tts-bubble" id="tts-bubble">
@@ -53,7 +50,6 @@
         </div>
     </div>
 
-    <!-- 5. MINIJUEGO DE CARRERA IN-GAME -->
     <div id="ingame-race-wrapper" class="hidden">
         <div id="race-hud">
             <div id="race-status-title">CARRERA ABIERTA</div>
