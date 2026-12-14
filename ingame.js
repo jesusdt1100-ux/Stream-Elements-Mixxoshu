@@ -63,8 +63,9 @@ let userColorsMemory = {};
 let peekTimeout = null;
 let ttsTimeout = null;
 
+const DVD_REWARD_ID = "7c464c3b-7a46-4e23-b212-4ddafc1085fa";
 const DVD_DURATION_MS = 30000;
-const DVD_WIDTH = 178;
+const DVD_WIDTH = 168;
 const DVD_HEIGHT = 76;
 const DVD_COLORS = [
     "#76ff03",
@@ -79,6 +80,7 @@ const DVD_COLORS = [
 let dvdBouncers = [];
 let dvdAnimationId = null;
 let dvdLastFrameTime = 0;
+let dvdLastTriggerTime = 0;
 
 const MAX_IG_CHAT_ITEMS = 8;
 const IG_CHAT_LIFETIME_MS = 12000;
@@ -153,6 +155,13 @@ function getCharacterByColor(hexColor) {
     return CHARACTERS[num % CHARACTERS.length];
 }
 
+function activarCanjeDVD() {
+    const now = Date.now();
+    if (now - dvdLastTriggerTime < 800) return;
+    dvdLastTriggerTime = now;
+    spawnearLogoDVD();
+}
+
 function recibirEvento(obj) {
     if (!obj || !obj.detail) return;
     const listener = obj.detail.listener;
@@ -176,54 +185,26 @@ function recibirEvento(obj) {
         return;
     }
 
-    const isRedemptionListener =
-        listener === "redemption-latest" ||
-        (listener === "event" && event && (event.type === "channelPointsRedemption" || event.type === "redemption")) ||
-        (event && (event.type === "channelPointsRedemption" || event.type === "redemption"));
-
-    if (isRedemptionListener) {
-        const evData = (event && event.data) ? event.data : {};
-        const redemptionObj = evData.redemption || (event && event.redemption) || {};
-        const rewardObj = redemptionObj.reward || evData.reward || (event && event.reward) || {};
-
-        let user =
-            evData.displayName ||
-            evData.username ||
-            (redemptionObj.user && (redemptionObj.user.display_name || redemptionObj.user.login)) ||
-            (event && (event.displayName || event.name || event.user)) ||
-            "Chatter";
-
+    if (listener === "redemption-latest" || (event && event.type === "channelPointsRedemption")) {
+        let user = (event && (event.name || event.displayName || event.user)) || "Chatter";
         let userId = user.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-
-        let rewardTitle =
-            rewardObj.title ||
-            evData.rewardTitle ||
-            evData.title ||
-            evData.item ||
-            (event && (event.rewardTitle || event.title || event.item)) ||
-            "Recompensa";
-
-        let userInput =
-            redemptionObj.user_input ||
-            evData.message ||
-            evData.userInput ||
-            (event && (event.message || event.userInput)) ||
-            "";
-
+        let rewardId = (event && (event.itemId || event.rewardId || event.id)) || "";
+        let rewardTitle = (event && (event.item || event.rewardTitle || event.title || "Recompensa")) || "Recompensa";
+        let userInput = (event && (event.message || event.userInput)) || "";
         let color = userColorsMemory[userId] || "#76ff03";
 
         asegurarUsuarioDB(userId, user);
         hallOfFame[userId].points += 250;
         guardarDatosNube();
 
-        if (/dvd/i.test(String(rewardTitle))) {
-            spawnearLogoDVD();
+        if (rewardId === DVD_REWARD_ID || /\bdvd\b/i.test(rewardTitle)) {
+            activarCanjeDVD();
         }
 
-        activarCamaraPeek(user, "CANJE: " + String(rewardTitle).substring(0, 12), color, true);
+        activarCamaraPeek(user, "CANJE: " + rewardTitle.substring(0, 12), color, true);
 
-        if (userInput && String(userInput).trim().length > 0) {
-            activarTTSRunner(user, String(userInput), color);
+        if (userInput && userInput.trim().length > 0) {
+            activarTTSRunner(user, userInput, color);
         }
 
         if (raceState === "LOBBY" && !raceRunners[userId]) {
@@ -235,6 +216,12 @@ function recibirEvento(obj) {
     if (listener !== "message") return;
 
     let data = event.data;
+    if (!data) return;
+
+    if (data.tags && data.tags["custom-reward-id"] === DVD_REWARD_ID) {
+        activarCanjeDVD();
+    }
+
     let userId = data.nick || data.displayName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
     let displayName = data.displayName;
     let text = (data.text || "").trim();
@@ -346,12 +333,12 @@ function recibirEvento(obj) {
 
 function getDVDLogoSVG() {
     return `
-        <svg viewBox="0 0 226 96" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 210 95" xmlns="http://www.w3.org/2000/svg">
             <path d="M20 12h36c19 0 31 11 27 26-4 15-20 26-39 26H8l12-52zm24 13l-6 26h11c11 0 19-6 21-13 2-7-4-13-15-13H44z"/>
             <path d="M90 12h17l7 33 21-33h18l-36 52h-16L90 12z"/>
             <path d="M150 12h36c19 0 31 11 27 26-4 15-20 26-39 26h-36l12-52zm24 13l-6 26h11c11 0 19-6 21-13 2-7-4-13-15-13h-11z"/>
-            <ellipse cx="111" cy="79" rx="102" ry="11"/>
-            <ellipse cx="111" cy="79" rx="28" ry="3.8" fill="#0b0e0c"/>
+            <ellipse cx="105" cy="79" rx="95" ry="11"/>
+            <ellipse cx="105" cy="79" rx="26" ry="3.8" fill="#0b0e0c"/>
         </svg>
     `;
 }
